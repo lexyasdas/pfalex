@@ -1,0 +1,2476 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Price Forecast Analytics</title>
+    <link rel="stylesheet" href="/static/pfa.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script>(function () { var t = localStorage.getItem('pfa-theme') || 'dark'; document.documentElement.setAttribute('data-theme', t) })();</script>
+    <style>
+        .jump-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            color: var(--accent);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.2s;
+            line-height: 1;
+            font-size: 14px;
+            margin-right: 4px;
+        }
+        .jump-link:hover {
+            background: rgba(124, 58, 237, 0.2);
+            transform: scale(1.1);
+            color: #a78bfa;
+        }
+
+        .p3-contrib-row {
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .p3-contrib-row:hover {
+            background: rgba(124, 58, 237, 0.12);
+        }
+
+        /* ULTIMATE FIXED SCROLL VIEWPORT */
+        .p3-scroll-viewport {
+            height: 200px !important;
+            max-height: 200px !important;
+            overflow-y: scroll !important;
+            display: block !important;
+            width: 100%;
+            border: 1px solid rgba(124,58,237,0.15);
+            border-radius: 4px;
+            background: rgba(13,17,23,0.4);
+            margin-top: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent) transparent;
+        }
+        .p3-scroll-viewport::-webkit-scrollbar {
+            width: 5px;
+        }
+        .p3-scroll-viewport::-webkit-scrollbar-thumb {
+            background: var(--accent);
+            border-radius: 10px;
+        }
+        
+        .p3-contrib-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        .p3-contrib-table th {
+            position: sticky;
+            top: 0;
+            background: #1a1f26;
+            padding: 8px;
+            color: var(--muted);
+            text-align: right;
+            border-bottom: 1px solid var(--border);
+            z-index: 5;
+        }
+        .p3-contrib-table td {
+            padding: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            vertical-align: middle;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ═══════════════ NAVBAR ═══════════════ -->
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <div class="nav-logo">P</div>
+            <span>Price Forecast <span style="color:var(--red)">Analytics</span></span>
+        </div>
+        <div class="nav-pill-bar">
+            <button class="nav-pill active" onclick="switchTab('phase1',this)">SKU Mapping</button>
+            <button class="nav-pill" onclick="switchTab('phase2',this)">Forecast</button>
+            <button class="nav-pill" onclick="switchTab('phase3',this)">Trend Analysis</button>
+            <button class="nav-pill" onclick="switchTab('analytics',this)">Cost Movement</button>
+        </div>
+        <div class="nav-right">
+            <span class="nav-version">v3.2 · 2026</span>
+            <button class="theme-btn" onclick="toggleTheme()"><span id="themeIcon">☀</span><span
+                    id="themeLabel">Light</span></button>
+        </div>
+    </nav>
+
+    <div class="main-content">
+
+        <!-- ────────── TAB 1: SKU MAPPING (Phase 1) ────────── -->
+        <div id="tab-phase1" class="tab-pane active">
+            <div class="page-header">
+                <h2>SKU & Material <span style="color:var(--red)">Mapping</span></h2>
+                <p>ZCOSS × MDR cross-referencing · Stock Code bazlı fiyat haritalama</p>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div class="panel">
+                    <h3 class="panel-title">📁 Input Files</h3>
+                    <div class="form-group">
+                        <label class="form-label">ZCOSS File</label>
+                        <div class="form-row-inline">
+                            <select id="p1_zcoss" class="form-select" style="flex:1" onchange="onP1ZcossChange()">
+                                <option>— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('p1_zcoss')">📄</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">ZCOSS Sheet</label>
+                        <select id="p1_zcossSheet" class="form-select">
+                            <option>— Önce ZCOSS seçin —</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">MDR File</label>
+                        <div class="form-row-inline">
+                            <select id="p1_mdr" class="form-select" style="flex:1">
+                                <option>— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('p1_mdr')">📄</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3 class="panel-title">⚙ Settings</h3>
+                    <div class="form-group">
+                        <label class="form-label">SKU Filtre <span class="mono"
+                                style="color:var(--faint)">opsiyonel</span></label>
+                        <input type="text" class="form-input" id="p1_skuFilter" placeholder="7600107377, 7600...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Kayıt Klasörü</label>
+                        <div class="form-row-inline">
+                            <input type="text" class="form-input" id="p1_out" placeholder="Otomatik" style="flex:1">
+                            <button class="btn btn-outline" onclick="pickFolder('p1_out')">📂</button>
+                        </div>
+                    </div>
+                    <button class="btn-run" id="p1_runBtn" style="margin-top:12px" onclick="runPhase1()">▶ Run Phase
+                        1</button>
+                </div>
+            </div>
+            <div class="panel">
+                <h3 class="panel-title">📋 Log</h3>
+                <div class="log-box" id="p1_log">Hazır.</div>
+            </div>
+        </div>
+
+        <!-- ────────── TAB 2: FORECAST (Phase 2) ────────── -->
+        <div id="tab-phase2" class="tab-pane">
+            <div class="page-header">
+                <h2>Actual vs <span style="color:var(--red)">Forecast</span></h2>
+                <p>Monthly price comparison · 4-Case reconciliation · SAD %</p>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div class="panel">
+                    <h3 class="panel-title">📁 Data Sources</h3>
+                    <div class="form-group">
+                        <label class="form-label">ZCOSS File</label>
+                        <div class="form-row-inline">
+                            <select id="p2_zcoss" class="form-select" style="flex:1" onchange="onP2ZcossChange()">
+                                <option>— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('p2_zcoss')">📄</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">ZCOSS Sheet (Ay)</label>
+                        <select id="p2_sheet" class="form-select">
+                            <option>— Önce ZCOSS seçin —</option>
+                        </select>
+                    </div>
+                    <div class="form-row" style="margin-bottom:0">
+                        <div class="form-group" style="margin-bottom:0">
+                            <label class="form-label">MDR File</label>
+                            <div class="form-row-inline">
+                                <select id="p2_mdr" class="form-select" style="flex:1">
+                                    <option>— Seçin —</option>
+                                </select>
+                                <button class="btn btn-outline" onclick="browseFile('p2_mdr')">📄</button>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0">
+                            <label class="form-label">Önceki Rapor <span class="mono"
+                                    style="color:var(--faint)">opsiyonel</span></label>
+                            <div class="form-row-inline">
+                                <select id="p2_prev" class="form-select" style="flex:1">
+                                    <option>— İlk Çalıştırma —</option>
+                                </select>
+                                <button class="btn btn-outline" onclick="browseFile('p2_prev')">📄</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3 class="panel-title">📊 SAD Management</h3>
+                    <div class="form-row-inline" style="margin-bottom:10px">
+                        <select id="p2_sadYear" class="form-select" style="width:100px" onchange="onSadYearChange()">
+                            <option>—</option>
+                        </select>
+                        <input type="number" class="form-input" id="p2_newYear" placeholder="2027" style="width:80px">
+                        <button class="btn btn-outline" onclick="addSadYear()">+ Ekle</button>
+                    </div>
+                    <div class="sad-grid" id="p2_sadGrid"></div>
+                    <div style="display:flex; gap:8px; margin-top:8px; justify-content:flex-end">
+                        <button class="btn btn-outline" onclick="toggleSadEdit()">✏ Düzenle</button>
+                        <button class="btn btn-accent" onclick="saveSad()" id="p2_sadSaveBtn" style="display:none">💾
+                            Kaydet</button>
+                    </div>
+                    <div class="form-group" style="margin-top:12px;margin-bottom:0">
+                        <label class="form-label">Output Folder</label>
+                        <div class="form-row-inline">
+                            <input type="text" class="form-input" id="p2_outDir" placeholder="Otomatik" style="flex:1">
+                            <button class="btn btn-outline" onclick="pickFolder('p2_outDir')">📂</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <button class="btn-run" id="p2_runBtn" style="margin-bottom:14px" onclick="runPhase2()">▶ Run Phase
+                2</button>
+            <div class="panel">
+                <h3 class="panel-title">📋 Log</h3>
+                <div class="log-box" id="p2_log">Hazır.</div>
+                <div class="legend" style="margin-top:10px">
+                    <span>
+                        <div class="dot" style="background:#FFB347"></div>Case 1 — Delay
+                    </span>
+                    <span>
+                        <div class="dot" style="background:#FFFACD;border:1px solid #666"></div>Case 2 — Yeni
+                    </span>
+                    <span>
+                        <div class="dot" style="background:#FFCCCC"></div>Case 3 — Silindi
+                    </span>
+                    <span>
+                        <div class="dot" style="background:#D9E1F2"></div>Case 4 — Normal
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ────────── TAB 3: TREND ANALYSIS (Phase 3) ────────── -->
+        <div id="tab-phase3" class="tab-pane">
+            <div class="page-header">
+                <h2>Month & Country <span style="color:var(--red)">Trend</span></h2>
+                <p>Multi-SKU overlay · Country filtering · Drill-down</p>
+            </div>
+            <div style="margin-bottom:14px">
+                <button class="btn btn-outline" id="p3_toggleSetupBtn" onclick="p3ToggleSetup()"
+                    style="font-size:12px; padding:8px 18px;">🔄 Veriyi Güncelle</button>
+            </div>
+            <div id="p3_topGrid" style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
+                <div class="panel" id="p3_setupPanel">
+                    <h3 class="panel-title">📁 Source Excel</h3>
+                    <div class="form-group">
+                        <label class="form-label">Trend Excel (GP/OP)</label>
+                        <div class="form-row-inline">
+                            <select id="p3_excel" class="form-select" style="flex:1">
+                                <option>— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('p3_excel')">📄</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phase 2 Output (Drill-Down)</label>
+                        <div class="form-row-inline">
+                            <select id="p3_phase2" class="form-select" style="flex:1">
+                                <option>— Opsiyonel —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('p3_phase2')">📄</button>
+                        </div>
+                    </div>
+                    <div class="form-row-inline" style="margin-top:8px">
+                        <button class="btn btn-accent" id="p3_loadBtn" onclick="p3LoadExcel()">📂 Yükle</button>
+                        <div id="p3_sheetWrap" style="display:none; align-items:center; gap:6px;">
+                            <label class="form-label" style="margin:0">Sheet</label>
+                            <select id="p3_sheetSelect" class="form-select" style="width:140px"
+                                onchange="p3OnSheetChange()"></select>
+                        </div>
+                    </div>
+                    <div id="p3_loadStatus" style="font-size:11px; color:var(--muted); margin-top:6px; min-height:14px">
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3 class="panel-title">🔍 SKU Deep Dive <span class="mono" style="color:var(--faint)">seçim için
+                            tıkla</span></h3>
+                    <div style="display:flex; gap:14px; align-items:flex-start;">
+                        <!-- Left: SKU List -->
+                        <div style="flex:1; min-width:0;">
+                            <div style="margin-bottom:8px">
+                                <input type="text" class="form-input" id="p3_skuSearch" placeholder="SKU ara..."
+                                    oninput="p3FilterSkuTable()" style="width:100%">
+                            </div>
+                            <div id="p3_skuTableContainer"
+                                style="max-height:300px; overflow-y:auto; border:1px solid var(--border); border-radius:4px">
+                                <table class="data-table" id="p3_skuTable">
+                                    <thead>
+                                        <tr>
+                                            <th style="text-align:left; cursor:pointer" onclick="p3SortSkuTable('sku')">SKU</th>
+                                            <th style="cursor:pointer" onclick="p3SortSkuTable('parts')">PARTS</th>
+                                            <th style="cursor:pointer" onclick="p3SortSkuTable('delta')">Δ €</th>
+                                            <th style="cursor:pointer" onclick="p3SortSkuTable('delta_pct')">Δ%</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="p3_skuTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <!-- Right: Selected SKU Analytics Summary -->
+                        <div id="p3_skuSummaryCard"
+                            style="flex:1; background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:6px; padding:12px; display:none;">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
+                                <span style="font-size:14px; font-weight:700; color:var(--accent);" id="p3_sumSku">SKU:
+                                    —</span>
+                                <span class="badge badge-accent" id="p3_sumDeltaPct">0%</span>
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+                                <div class="stat-box">
+                                    <label>Ocak (Öngörü)</label>
+                                    <div class="value" id="p3_sumJan">-</div>
+                                </div>
+                                <div class="stat-box">
+                                    <label>Aralık (Öngörü)</label>
+                                    <div class="value" id="p3_sumDec">-</div>
+                                </div>
+                            </div>
+                            <div
+                                style="background:rgba(124,58,237,0.05); border:1px solid rgba(124,58,237,0.2); border-radius:6px; padding:10px;">
+                                <label
+                                    style="display:block; font-size:10px; text-transform:uppercase; color:var(--muted); margin-bottom:0; font-weight:700;">Project
+                                    Impact Analysis</label>
+                                <div id="p3_topContributorsList" class="p3-scroll-viewport">
+                                    <!-- Table inside -->
+                                </div>
+                            </div>
+                            <div style="margin-top:12px; display:flex; gap:6px;">
+                                <button class="btn btn-accent btn-sm" style="flex:1" onclick="p3StartDrilldown()">🔍
+                                    Sebebini Analiz Et</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="p3_skuStatus" style="font-size:11px; color:var(--muted); margin-top:6px; min-height:14px">
+                    </div>
+                    <!-- RESTORED: Step 3 Chart Panel (GP/OP Based) -->
+                    <div id="p3_step3"
+                        style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid var(--border)">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px">
+                            <h3 class="panel-title" style="margin:0">📈 Trend Charts (GP/OP Source)</h3>
+                            <button class="btn btn-outline btn-sm" onclick="p3BuildChart()">Grafik Oluştur</button>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                            <div>
+                                <label class="form-label">Ülkeler</label>
+                                <div id="p3_countryGrid"
+                                    style="display:flex; flex-wrap:wrap; gap:5px; max-height:80px; overflow-y:auto; padding:5px; border:1px solid var(--border); border-radius:4px;">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label">Metrik</label>
+                                <div id="p3_metricRow"
+                                    style="display:flex; flex-wrap:wrap; gap:5px; max-height:80px; overflow-y:auto; padding:5px; border:1px solid var(--border); border-radius:4px;">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="panel" id="p3_chartPanel" style="display:none">
+                <h3 class="panel-title">📈 Charts</h3>
+                <div id="p3_chartsContainer"></div>
+            </div>
+            <div class="panel" id="p3_drillPanel" style="display:none">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+                    <h3 class="panel-title" style="margin:0">🔬 Phase 2 Drill-Down</h3>
+                    <div style="display:flex; gap:4px" id="p3_drillFilters">
+                        <span class="badge badge-green" style="cursor:pointer" data-col="gercek"
+                            onclick="p3ToggleDrillCol('gercek',this)">Gerçek (G.)</span>
+                        <span class="badge" style="cursor:pointer;background:rgba(124,58,237,.12);color:#7C3AED"
+                            data-col="ongoru" onclick="p3ToggleDrillCol('ongoru',this)">Öngörü (Ö.)</span>
+                        <span class="badge badge-red" style="cursor:pointer" data-col="error"
+                            onclick="p3ToggleDrillCol('error',this)">Error (E.)</span>
+                        <span class="badge" style="cursor:pointer;background:rgba(16,185,129,.12);color:#10B981"
+                            data-col="saving_mip" onclick="p3ToggleDrillCol('saving_mip',this)">Saving</span>
+                    </div>
+                </div>
+                <div id="p3_drillStatus" style="font-size:11px; color:var(--muted); margin-bottom:8px; min-height:14px">
+                </div>
+                <div id="p3_drillContainer" style="overflow-x:auto"></div>
+            </div>
+        </div>
+
+        <!-- ────────── TAB 4: COST MOVEMENT ────────── -->
+        <div id="tab-analytics" class="tab-pane">
+            <div class="page-header">
+                <h2><span style="color:var(--red)">Cost</span> Movement Tracker</h2>
+                <p>Multi-month ZCOSS comparison · Stock code price trends · BOM shift analysis</p>
+            </div>
+
+            <!-- Step 1: File + Sheet Selection -->
+            <div style="margin-bottom:14px">
+                <button class="btn btn-outline" id="cm_toggleSetupBtn" onclick="cmToggleSetup()"
+                    style="font-size:12px; padding:8px 18px;">🔄 Veriyi Güncelle</button>
+            </div>
+            <div class="panel" id="cm_setupPanel" style="display:none">
+                <h3 class="panel-title">📁 Veri Kaynağı</h3>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                    <div class="form-group" style="margin-bottom:0">
+                        <label class="form-label">ZCOSS Dosyası</label>
+                        <div class="form-row-inline">
+                            <select id="cm_zcoss" class="form-select" style="flex:1" onchange="cmLoadSheets()">
+                                <option value="">— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('cm_zcoss')">📄</button>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0">
+                        <label class="form-label">MDR Dosyası</label>
+                        <div class="form-row-inline">
+                            <select id="cm_mdr" class="form-select" style="flex:1">
+                                <option value="">— Seçin —</option>
+                            </select>
+                            <button class="btn btn-outline" onclick="browseFile('cm_mdr')">📄</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0; margin-top:10px;">
+                    <label class="form-label">Aylar <span class="mono" style="color:var(--faint)">min 2
+                            seçin</span></label>
+                    <div id="cm_sheetPills"
+                        style="display:flex; flex-wrap:wrap; gap:4px; min-height:34px; align-items:center;">
+                        <span style="color:var(--muted); font-size:11px;">Önce ZCOSS dosyası seçin</span>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; margin-top:12px;">
+                    <button class="btn-run" id="cm_runBtn" onclick="cmCompute()">▶ Analizi Çalıştır</button>
+                    <span id="cm_status" style="font-size:11px; color:var(--muted);"></span>
+                </div>
+            </div>
+
+            <!-- KPI Cards (hidden until compute) -->
+            <div id="cm_kpiRow" style="display:none; gap:10px; margin-bottom:14px;" class="kpi-grid">
+                <!-- 5 Metrics -->
+                <div class="kpi-card" style="text-align:center">
+                    <div class="kpi-label" style="font-size:10px; letter-spacing:1px; margin-bottom:8px">AVG SMC START
+                    </div>
+                    <div class="kpi-value" id="cm_kpi_avgFirst" style="font-size:28px">—</div>
+                    <div style="font-size:11px; color:var(--muted); margin-top:8px">Starting baseline</div>
+                </div>
+                <div class="kpi-card" style="text-align:center">
+                    <div class="kpi-label" style="font-size:10px; letter-spacing:1px; margin-bottom:8px">AVG SMC END
+                    </div>
+                    <div class="kpi-value" style="font-size:28px" id="cm_kpi_avgLast">—</div>
+                    <div style="font-size:11px; color:var(--muted); margin-top:8px" id="cm_kpi_avgYtd">YTD</div>
+                </div>
+                <div class="kpi-card" style="text-align:center">
+                    <div class="kpi-label" style="font-size:10px; letter-spacing:1px; margin-bottom:8px">PARTS ↑</div>
+                    <div class="kpi-value" style="color:var(--red); font-size:28px" id="cm_kpi_up">—</div>
+                    <div style="font-size:11px; color:var(--muted); margin-top:8px">Price increased</div>
+                </div>
+                <div class="kpi-card" style="text-align:center">
+                    <div class="kpi-label" style="font-size:10px; letter-spacing:1px; margin-bottom:8px">PARTS ↓</div>
+                    <div class="kpi-value" style="color:var(--green); font-size:28px" id="cm_kpi_down">—</div>
+                    <div style="font-size:11px; color:var(--muted); margin-top:8px">Price decreased</div>
+                </div>
+                <div class="kpi-card" style="text-align:center">
+                    <div class="kpi-label" style="font-size:10px; letter-spacing:1px; margin-bottom:8px">PARTS STABLE
+                    </div>
+                    <div class="kpi-value" style="font-size:28px" id="cm_kpi_stable">—</div>
+                    <div style="font-size:11px; color:var(--muted); margin-top:8px">&lt;€0.01 change</div>
+                </div>
+            </div>
+
+            <!-- Deep Dive Tabs Nav -->
+            <div id="cm_mainTabs" style="display:none; margin-bottom:14px; border-bottom:1px solid var(--border)">
+                <button class="tab-btn active" onclick="cmSwitchSubTab('overview', this)">Overview</button>
+                <button class="tab-btn" onclick="cmSwitchSubTab('sku', this)">SKU Deep Dive</button>
+                <button class="tab-btn" onclick="cmSwitchSubTab('part', this)">Part Deep Dive</button>
+                <button class="tab-btn" onclick="cmSwitchSubTab('trend', this)">Category Trends</button>
+            </div>
+
+            <!-- ═══════ SUB-TAB: OVERVIEW ═══════ -->
+            <div class="cm-sub-tab" id="cm_tab_overview" style="display:none">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px">
+                    <!-- Top Cost Increasers -->
+                    <div class="panel">
+                        <h3 class="panel-title" style="margin:0 0 10px">🔺 En Çok Artan Parçalar</h3>
+                        <div id="cm_topInc" style="display:flex; flex-direction:column; gap:8px"></div>
+                    </div>
+                    <!-- Top Cost Reducers -->
+                    <div class="panel">
+                        <h3 class="panel-title" style="margin:0 0 10px">🔻 En Çok Düşen Parçalar</h3>
+                        <div id="cm_topDec" style="display:flex; flex-direction:column; gap:8px"></div>
+                    </div>
+                </div>
+                <!-- BOM Shifts -->
+                <div class="panel" id="cm_bomPanel">
+                    <h3 class="panel-title">🔄 BOM Değişimleri (Aylar Arası)</h3>
+                    <canvas id="cm_bomChart" style="max-height:280px"></canvas>
+                    <div style="overflow-x:auto; margin-top:14px">
+                        <table class="data-table" id="cm_bomDetailTable">
+                            <thead></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════ SUB-TAB: SKU DEEP DIVE ═══════ -->
+            <div class="cm-sub-tab" id="cm_tab_sku" style="display:none">
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                    <!-- Left: SKU list + selected info -->
+                    <div style="display:flex; flex-direction:column; gap:14px">
+                        <div class="panel" style="margin:0">
+                            <input type="text" class="form-input" id="cm_skuSearch" placeholder="SKU ara..."
+                                style="width:100%; margin-bottom:10px" oninput="cmFilterSkus()">
+                            <div id="cm_skuListWrap" style="max-height:280px; overflow-y:auto">
+                                <table class="data-table" id="cm_skuTable">
+                                    <thead></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="panel" id="cm_skuInfoPanel" style="margin:0; display:none">
+                            <div id="cm_skuInfoMeta" style="margin-bottom:10px"></div>
+                            <canvas id="cm_skuChart" style="max-height:220px"></canvas>
+                        </div>
+                    </div>
+                    <!-- Right: parts in selected SKU -->
+                    <div class="panel" id="cm_skuPartsPanel" style="margin:0; display:none">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+                            <h3 class="panel-title" style="margin:0" id="cm_skuPartsTitle">Parçalar</h3>
+                        </div>
+                        <div style="overflow-x:auto; max-height:560px; overflow-y:auto">
+                            <table class="data-table" id="cm_skuPartsTable">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════ SUB-TAB: PART DEEP DIVE ═══════ -->
+            <div class="cm-sub-tab" id="cm_tab_part" style="display:none">
+                    #cm_partsTable th,
+                    #cm_partsTable td {
+                        padding-left: 8px !important;
+                        padding-right: 8px !important;
+                    }
+                </style>
+                <!-- Part list panel (shown by default) -->
+                <div class="panel" style="margin:0" id="cm_partListPanel">
+                    <input type="text" class="form-input" id="cm_partSearch" placeholder="Stok kodu ara..."
+                        style="width:100%; margin-bottom:10px" oninput="cmFilterParts()">
+                    <div id="cm_partListWrap" style="overflow-x:auto; max-height:600px; overflow-y:auto">
+                        <table class="data-table" id="cm_partsTable">
+                            <thead></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+                <!-- Detail area (hidden by default, shown when a part is clicked) -->
+                <div id="cm_detailArea" style="display:none">
+                    <div style="margin-bottom:10px">
+                        <button class="btn btn-outline" onclick="cmCloseDetail()"
+                            style="font-size:12px; padding:6px 14px">← Parça Listesine Dön</button>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 320px; gap:14px">
+                        <div class="panel" id="cm_detailPanel" style="margin:0">
+                            <h3 class="panel-title" id="cm_detailTitle" style="margin-bottom:4px">📈 Parça Detayı</h3>
+                            <div id="cm_detailDesc"
+                                style="font-size:12px; font-weight:600; color:var(--text); margin-bottom:8px"></div>
+                            <div style="display:flex; gap:12px; font-size:11px; color:var(--muted); margin-bottom:12px">
+                                <span id="cm_detailFunc"></span>
+                                <span id="cm_detailComp"></span>
+                                <span id="cm_detailQty"></span>
+                            </div>
+                            <div style="height:280px; position:relative">
+                                <canvas id="cm_detailChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="panel" id="cm_partSkuPanel" style="margin:0">
+                            <h3 class="panel-title" style="margin:0 0 6px; font-size:12px">📦 Kullanan SKU'lar</h3>
+                            <div id="cm_partSkuList"
+                                style="display:flex; flex-wrap:wrap; gap:4px; max-height:300px; overflow-y:auto"></div>
+                        </div>
+                    </div>
+                    <!-- Monthly table full width -->
+                    <div class="panel" id="cm_partMonthlyPanel" style="margin-top:14px">
+                        <h3 class="panel-title" style="margin:0 0 6px; font-size:12px">📅 Aylık Birim Fiyat</h3>
+                        <div style="overflow-x:auto; max-height:260px; overflow-y:auto">
+                            <table class="data-table" id="cm_partMonthlyTable">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════ SUB-TAB: CATEGORY TRENDS ═══════ -->
+            <div class="cm-sub-tab" id="cm_tab_trend" style="display:none">
+                <div class="panel">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+                        <div style="display:flex; align-items:center; gap:12px;">
+                            <h3 class="panel-title" style="margin:0">📈 Fonksiyon Grubu Maliyet Trendleri</h3>
+                            <button class="btn btn-outline" style="padding:2px 8px; font-size:10px"
+                                onclick="cmClearGroupSelection()">Seçimi Temizle</button>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn btn-outline" id="cm_groupBtn_fn" onclick="cmRenderGroupTable('fn')"
+                                style="border-color:var(--text); color:var(--text)">Fonksiyonlara Göre</button>
+                            <button class="btn btn-outline" id="cm_groupBtn_cp"
+                                onclick="cmRenderGroupTable('cp')">Komponentlere Göre</button>
+                        </div>
+                    </div>
+                    <canvas id="cm_trendChart" style="max-height:340px"></canvas>
+                </div>
+                <div class="panel" id="cm_groupPanel" style="margin-top:14px">
+                    <h3 class="panel-title" style="margin:0 0 10px">📊 Kümeleme Analizi <span class="mono"
+                            style="color:var(--faint)">kümülatif toplamlar</span></h3>
+                    <div style="overflow-x:auto; max-height:400px; overflow-y:auto;">
+                        <table class="data-table" id="cm_groupTable">
+                            <thead></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+    <script>
+        // ═══════════════ GLOBALS ═══════════════
+        let baseDir = '';
+        const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const MONTH_LBL = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+        const MONTH_NAMES = { 1: 'Oca', 2: 'Şub', 3: 'Mar', 4: 'Nis', 5: 'May', 6: 'Haz', 7: 'Tem', 8: 'Ağu', 9: 'Eyl', 10: 'Eki', 11: 'Kas', 12: 'Ara' };
+        const PALETTE = ['#0077BB', '#EE7733', '#AA3377', '#CCBB44', '#33BBEE', '#BB5566', '#004488', '#DDAA33', '#332288', '#88CCEE', '#44BB99', '#EE3377'];
+
+        // ═══════════════ THEME ═══════════════
+        function toggleTheme() {
+            var next = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('pfa-theme', next);
+            document.getElementById('themeIcon').textContent = next === 'dark' ? '☀' : '🌙';
+            document.getElementById('themeLabel').textContent = next === 'dark' ? 'Light' : 'Dark';
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+            document.getElementById('themeIcon').textContent = t === 'dark' ? '☀' : '🌙';
+            document.getElementById('themeLabel').textContent = t === 'dark' ? 'Light' : 'Dark';
+        });
+
+        // ═══════════════ TABS ═══════════════
+        function switchTab(name, btn) {
+            document.querySelectorAll('.nav-pill').forEach(p => p.classList.remove('active'));
+            // If btn is not provided, try to find it in the nav
+            if (!btn) {
+                const pills = document.querySelectorAll('.nav-pill');
+                if (name === 'analytics') btn = pills[3]; // Cost Movement
+                else if (name === 'phase3') btn = pills[2];
+            }
+            if (btn) btn.classList.add('active');
+
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            const pane = document.getElementById('tab-' + name);
+            if (pane) pane.classList.add('active');
+        }
+
+        // ═══════════════ FILE INIT ═══════════════
+        window.addEventListener('load', async () => {
+            const overlay = document.createElement('div');
+            overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(13,17,23,0.9);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text);font-family:"DM Mono",monospace;';
+            overlay.innerHTML = '<div class="loader" style="width:40px;height:40px;border:4px solid var(--border);border-top-color:var(--red);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:20px;"></div><style>@keyframes spin { 100% { transform:rotate(360deg); } }</style><h2>Sistem Hazırlanıyor...</h2><p style="color:var(--muted);text-align:center;">Önceki oturumlar ve veriler taranıyor.</p>';
+            document.body.appendChild(overlay);
+
+            try {
+                // Parallelize initialization fetches
+                const [resFiles, resRestore, resP3] = await Promise.all([
+                    fetch('/api/files'),
+                    fetch('/api/auto_restore'),
+                    fetch('/api/phase3/auto_restore')
+                ]);
+
+                if (resFiles.ok) {
+                    const data = await resFiles.json();
+                    baseDir = data.base_dir || '';
+                    const files = data.files || [];
+                    fillSel('p1_zcoss', files, '— ZCOSS seçin —'); fillSel('p1_mdr', files, '— MDR seçin —');
+                    fillSel('p2_zcoss', files, '— ZCOSS seçin —'); fillSel('p2_mdr', files, '— MDR seçin —');
+                    fillSel('cm_zcoss', files, '— ZCOSS seçin —'); fillSel('cm_mdr', files, '— MDR seçin —');
+                    fillSelE('p2_prev', files, '— İlk Çalıştırma —');
+                    fillSel('p3_excel', files, '— Excel seçin —'); fillSelE('p3_phase2', files, '— Opsiyonel —');
+                    if (baseDir) { document.getElementById('p1_out').value = baseDir; document.getElementById('p2_outDir').value = baseDir; }
+                    await loadSadYears();
+                }
+
+                if (resRestore.ok) {
+                    const data_restore = await resRestore.json();
+                    if (!data_restore.error) {
+                        cmData = data_restore;
+                        cmAllParts = data_restore.all_parts || [];
+                        cmRenderAll();
+                        document.getElementById('cm_setupPanel').style.display = 'none';
+                        const status = document.getElementById('cm_status');
+                        if (status) status.textContent = `⚡ Hızlı Başlatma: Önbellekten başarıyla yüklendi.`;
+                    }
+                }
+
+                if (resP3.ok) {
+                    const data_p3 = await resP3.json();
+                    if (!data_p3.error) {
+                        const selE = document.getElementById('p3_excel');
+                        const selP2 = document.getElementById('p3_phase2');
+                        if (data_p3.excel_file) {
+                            let found = false;
+                            for (let i = 0; i < selE.options.length; i++) {
+                                if (selE.options[i].text === data_p3.excel_file) { selE.selectedIndex = i; found = true; break; }
+                            }
+                            if (!found) {
+                                const opt = document.createElement('option'); opt.text = data_p3.excel_file;
+                                selE.add(opt); selE.selectedIndex = selE.options.length - 1;
+                            }
+                        }
+                        if (data_p3.phase2_file) {
+                            let found = false;
+                            for (let i = 0; i < selP2.options.length; i++) {
+                                if (selP2.options[i].text === data_p3.phase2_file) { selP2.selectedIndex = i; found = true; break; }
+                            }
+                            if (!found) {
+                                const opt = document.createElement('option'); opt.text = data_p3.phase2_file;
+                                selP2.add(opt); selP2.selectedIndex = selP2.options.length - 1;
+                            }
+                        }
+                        const sSelect = document.getElementById('p3_sheetSelect');
+                        sSelect.innerHTML = '';
+                        data_p3.sheets.forEach(s => {
+                            const opt = document.createElement('option'); opt.value = opt.text = s;
+                            sSelect.add(opt);
+                        });
+                        document.getElementById('p3_sheetWrap').style.display = 'flex';
+                        document.getElementById('p3_loadStatus').textContent = `⚡ Önbellekten yüklendi (${data_p3.total_rows} satır).`;
+
+                        const p3p = document.getElementById('p3_setupPanel');
+                        const p3g = document.getElementById('p3_topGrid');
+                        p3p.style.display = 'none';
+                        p3g.style.gridTemplateColumns = '1fr';
+                        p3State.excelPath = data_p3.excel_path || data_p3.excel_file;
+                        p3State.sheetName = data_p3.sheets[0] || '';
+
+                        if (data_p3.phase2_file) {
+                            setTimeout(() => p3LoadSkuList(), 100);
+                        }
+                    }
+                }
+            } catch (e) { console.error("Restore error:", e); }
+
+            overlay.remove();
+        });
+
+        function fillSel(id, items, ph) { const s = document.getElementById(id); s.innerHTML = `<option value="">${ph}</option>`; items.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; s.appendChild(o); }); }
+        function fillSelE(id, items, ph) { fillSel(id, items, ph); }
+
+        // ═══════════════ BROWSE ═══════════════
+        async function browseFile(selectId) {
+            try {
+                const res = await fetch('/api/browse_file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const data = await res.json(); if (data.cancelled || data.error) return;
+                const sel = document.getElementById(selectId); const opt = document.createElement('option');
+                opt.value = data.path; opt.textContent = '[+] ' + data.filename; sel.appendChild(opt); sel.value = data.path;
+                if (selectId === 'p1_zcoss') onP1ZcossChange();
+                if (selectId === 'p2_zcoss') onP2ZcossChange();
+                if (selectId === 'cm_zcoss') cmLoadSheets();
+                if (data.base_dir) { ['p1_out', 'p2_outDir'].forEach(id => { const el = document.getElementById(id); if (el && !el.value) el.value = data.base_dir; }); }
+            } catch (e) { console.error(e); }
+        }
+        async function pickFolder(inputId) {
+            try {
+                const res = await fetch('/api/browse_dir', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+                const data = await res.json(); if (!data.cancelled && !data.error) document.getElementById(inputId).value = data.path;
+            } catch (e) { console.error(e); }
+        }
+        function appendLog(boxId, msg, cls) { const box = document.getElementById(boxId); const line = document.createElement('div'); if (cls) line.className = cls; line.textContent = msg; box.appendChild(line); box.scrollTop = box.scrollHeight; }
+
+        // ═══════════════ PHASE 1 ═══════════════
+        async function onP1ZcossChange() {
+            const filename = document.getElementById('p1_zcoss').value;
+            const sheetSel = document.getElementById('p1_zcossSheet');
+            if (!filename) { sheetSel.innerHTML = '<option>— Önce ZCOSS seçin —</option>'; return; }
+            sheetSel.innerHTML = '<option>— Yükleniyor... —</option>';
+            try {
+                const res = await fetch('/api/phase2/sheets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename }) });
+                const data = await res.json(); if (data.error) { sheetSel.innerHTML = `<option>ERROR</option>`; return; }
+                fillSel('p1_zcossSheet', data.sheets || [], '— Sheet seçin —');
+            } catch (e) { sheetSel.innerHTML = '<option>ERROR</option>'; }
+        }
+
+        async function runPhase1() {
+            const zcoss = document.getElementById('p1_zcoss').value;
+            const zcoss_sheet = document.getElementById('p1_zcossSheet').value;
+            const mdr = document.getElementById('p1_mdr').value;
+            const output = document.getElementById('p1_out').value.trim();
+            const sku_filter = document.getElementById('p1_skuFilter').value.trim();
+            if (!zcoss || !mdr || !output) { appendLog('p1_log', 'WARN: ZCOSS, MDR ve Output gerekli.', 'warn'); return; }
+            const btn = document.getElementById('p1_runBtn'); btn.disabled = true; btn.textContent = 'Running...';
+            document.getElementById('p1_log').innerHTML = '';
+            try {
+                const res = await fetch('/run', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zcoss, zcoss_sheet, mdr, output, sku_filter })
+                });
+                const data = await res.json();
+                if (!res.ok) { appendLog('p1_log', 'ERROR: ' + (data.error || 'Unknown'), 'error'); btn.disabled = false; btn.textContent = '▶ Run Phase 1'; return; }
+                const evtSrc = new EventSource(`/logs/${data.session_id}`);
+                evtSrc.onmessage = (e) => {
+                    if (e.data === '[DONE]') { evtSrc.close(); btn.disabled = false; btn.textContent = '▶ Run Phase 1'; return; }
+                    const cls = e.data.startsWith('ERROR') ? 'error' : e.data.startsWith('DONE') || e.data.includes('Kaydedildi') ? 'success' : '';
+                    appendLog('p1_log', e.data, cls);
+                };
+                evtSrc.onerror = () => { evtSrc.close(); btn.disabled = false; btn.textContent = '▶ Run Phase 1'; };
+            } catch (e) { appendLog('p1_log', 'ERROR: ' + e, 'error'); btn.disabled = false; btn.textContent = '▶ Run Phase 1'; }
+        }
+
+        // ═══════════════ PHASE 2 ═══════════════
+        async function onP2ZcossChange() {
+            const filename = document.getElementById('p2_zcoss').value;
+            const sheetSel = document.getElementById('p2_sheet');
+            if (!filename) { sheetSel.innerHTML = '<option>— Önce ZCOSS seçin —</option>'; return; }
+            sheetSel.innerHTML = '<option>— Yükleniyor... —</option>';
+            try {
+                const res = await fetch('/api/phase2/sheets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename }) });
+                const data = await res.json(); if (data.error) { sheetSel.innerHTML = `<option>ERROR</option>`; return; }
+                fillSel('p2_sheet', data.sheets || [], '— Sheet seçin —');
+            } catch (e) { sheetSel.innerHTML = '<option>ERROR</option>'; }
+        }
+
+        let sadData = {}, sadEditing = false;
+        async function loadSadYears() {
+            try {
+                const res = await fetch('/api/phase2/sad_years'); const data = await res.json();
+                sadData = data.values || {}; const years = data.years || [];
+                const sel = document.getElementById('p2_sadYear'); sel.innerHTML = '<option value="">—</option>';
+                years.forEach(y => { const o = document.createElement('option'); o.value = y; o.textContent = y; sel.appendChild(o); });
+                if (years.length > 0) { sel.value = years[years.length - 1]; onSadYearChange(); }
+            } catch (e) { console.error(e); }
+        }
+        function onSadYearChange() {
+            const yr = document.getElementById('p2_sadYear').value; const grid = document.getElementById('p2_sadGrid');
+            if (!yr || !sadData[yr]) { grid.innerHTML = ''; return; }
+            const vals = sadData[yr]; grid.innerHTML = '';
+            MONTHS.forEach((m, i) => {
+                const div = document.createElement('div'); div.className = 'sad-cell';
+                div.innerHTML = `<label>${MONTH_LBL[i]}</label><input type="text" id="sad_${m}" value="${vals[m] || 0}" readonly>`; grid.appendChild(div);
+            });
+            sadEditing = false; document.getElementById('p2_sadSaveBtn').style.display = 'none';
+        }
+        function toggleSadEdit() {
+            sadEditing = !sadEditing; MONTHS.forEach(m => { const inp = document.getElementById('sad_' + m); if (inp) inp.readOnly = !sadEditing; });
+            document.getElementById('p2_sadSaveBtn').style.display = sadEditing ? 'inline-block' : 'none';
+        }
+        async function saveSad() {
+            const yr = document.getElementById('p2_sadYear').value; if (!yr) return;
+            const values = {}; MONTHS.forEach(m => { const inp = document.getElementById('sad_' + m); values[m] = inp ? parseFloat(inp.value) || 0 : 0; });
+            try {
+                await fetch('/api/phase2/sad', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: yr, values }) });
+                sadData[yr] = values; toggleSadEdit();
+            } catch (e) { console.error(e); }
+        }
+        async function addSadYear() {
+            const yr = document.getElementById('p2_newYear').value.trim(); if (!yr || isNaN(yr)) return;
+            const values = {}; MONTHS.forEach(m => values[m] = 0);
+            try {
+                await fetch('/api/phase2/sad', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ year: yr, values }) });
+                sadData[yr] = values; await loadSadYears(); document.getElementById('p2_sadYear').value = yr; onSadYearChange(); toggleSadEdit();
+            } catch (e) { console.error(e); }
+        }
+
+        async function runPhase2() {
+            const zcoss = document.getElementById('p2_zcoss').value; const sheet = document.getElementById('p2_sheet').value;
+            const mdr = document.getElementById('p2_mdr').value; const output = document.getElementById('p2_outDir').value.trim();
+            const phase2 = document.getElementById('p2_prev').value; const sad_year = document.getElementById('p2_sadYear').value;
+            if (!zcoss || !sheet || !mdr || !output) { appendLog('p2_log', 'WARN: ZCOSS, Sheet, MDR ve Output gerekli.', 'warn'); return; }
+            if (!sad_year) { appendLog('p2_log', 'WARN: SAD yılı seçin.', 'warn'); return; }
+            const btn = document.getElementById('p2_runBtn'); btn.disabled = true; btn.textContent = 'Running...';
+            document.getElementById('p2_log').innerHTML = '';
+            try {
+                const res = await fetch('/run2', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zcoss, mdr, phase2, output, sheet, sad_year, verbose: 'normal' })
+                });
+                const data = await res.json(); if (!res.ok) { appendLog('p2_log', 'ERROR: ' + (data.error || '?'), 'error'); btn.disabled = false; btn.textContent = '▶ Run Phase 2'; return; }
+                const evtSrc = new EventSource(`/logs/${data.session_id}`);
+                evtSrc.onmessage = (e) => {
+                    if (e.data === '[DONE]') { evtSrc.close(); btn.disabled = false; btn.textContent = '▶ Run Phase 2'; return; }
+                    const cls = e.data.startsWith('ERROR') ? 'error' : e.data.startsWith('DONE') ? 'success' : ''; appendLog('p2_log', e.data, cls);
+                };
+                evtSrc.onerror = () => { evtSrc.close(); btn.disabled = false; btn.textContent = '▶ Run Phase 2'; };
+            } catch (e) { appendLog('p2_log', 'ERROR: ' + e, 'error'); btn.disabled = false; btn.textContent = '▶ Run Phase 2'; }
+        }
+
+        // ═══════════════ PHASE 3 ═══════════════
+        let p3State = { excelPath: '', sheetName: '', skus: [], countries: [], selCountries: [], metrics: [], selMetrics: [], chartDataCache: {}, countrySkuMap: {} };
+        let p3ChartInstances = [];
+
+        async function p3LoadExcel() {
+            const path = document.getElementById('p3_excel').value;
+            if (!path) { document.getElementById('p3_loadStatus').textContent = 'Excel seçin.'; return; }
+            p3State.excelPath = path;
+            document.getElementById('p3_loadBtn').disabled = true;
+            document.getElementById('p3_loadStatus').textContent = 'Loading...';
+            try {
+                const phase2Path = document.getElementById('p3_phase2').value;
+                const res = await fetch('/api/phase3/load', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ excel_path: path, phase2_path: phase2Path })
+                });
+                const data = await res.json();
+                if (!res.ok) { document.getElementById('p3_loadStatus').textContent = 'ERROR: ' + data.error; return; }
+                const sel = document.getElementById('p3_sheetSelect'); sel.innerHTML = '';
+                data.sheets.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; sel.appendChild(o); });
+                p3State.sheetName = data.sheets[0] || '';
+                document.getElementById('p3_sheetWrap').style.display = 'flex';
+                document.getElementById('p3_loadStatus').textContent = `OK: ${data.sheets.length} sheet, ${data.total_rows.toLocaleString('tr-TR')} rows`;
+
+                // If Phase 2 is present, load the SKU list table
+                if (data.phase2_preloading) {
+                    p3LoadSkuList();
+                }
+
+                // Auto-hide setup panel on success and adjust grid
+                const p3p = document.getElementById('p3_setupPanel');
+                const p3g = document.getElementById('p3_topGrid');
+                p3p.style.display = 'none';
+                p3g.style.gridTemplateColumns = '1fr';
+            } catch (e) { document.getElementById('p3_loadStatus').textContent = 'ERROR: ' + e; }
+            finally { document.getElementById('p3_loadBtn').disabled = false; }
+        }
+
+        function p3OnSheetChange() { p3State.sheetName = document.getElementById('p3_sheetSelect').value; p3State.skus = []; p3State.chartDataCache = {}; renderP3Chips(); document.getElementById('p3_step3').style.display = 'none'; document.getElementById('p3_chartPanel').style.display = 'none'; }
+        function p3AddSku() { const input = document.getElementById('p3_skuInput'); const sku = input.value.trim().toUpperCase(); if (!sku || p3State.skus.length >= 5 || p3State.skus.some(s => s.name === sku)) return; p3State.skus.push({ name: sku, visible: true }); input.value = ''; renderP3Chips(); }
+        function p3RemoveSku(name) { p3State.skus = p3State.skus.filter(s => s.name !== name); delete p3State.chartDataCache[name]; renderP3Chips(); if (Object.keys(p3State.chartDataCache).length > 0) p3RebuildCharts(); }
+        function renderP3Chips() {
+            const c = document.getElementById('p3_skuChips'); c.innerHTML = ''; p3State.skus.forEach(s => {
+                const chip = document.createElement('span'); chip.className = 'badge badge-blue'; chip.style.cssText = 'cursor:pointer;padding:5px 10px;';
+                chip.innerHTML = `${s.name} <span style="margin-left:6px;opacity:.6" onclick="event.stopPropagation();p3RemoveSku('${s.name}')">✕</span>`; c.appendChild(chip);
+            });
+        }
+
+        async function p3SearchAll() {
+            if (p3State.skus.length === 0) { document.getElementById('p3_skuStatus').textContent = 'En az bir SKU ekleyin.'; return; }
+            document.getElementById('p3_skuStatus').textContent = 'Searching...';
+            try {
+                let allCountries = new Set(), totalRows = 0, metricsSet = false; const notFound = []; p3State.countrySkuMap = {};
+                for (const s of p3State.skus) {
+                    const res = await fetch('/api/phase3/sku_meta', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ excel_path: p3State.excelPath, sheet_name: p3State.sheetName, sku: s.name })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.countries || data.countries.length === 0) { notFound.push(s.name); continue; }
+                    data.countries.forEach(c => { allCountries.add(c); if (!p3State.countrySkuMap[c]) p3State.countrySkuMap[c] = []; p3State.countrySkuMap[c].push(s.name); });
+                    totalRows += data.row_count;
+                    if (!metricsSet) { p3State.metrics = data.metrics; p3State.selMetrics = data.metrics.length ? [data.metrics[0].col] : []; metricsSet = true; }
+                }
+                if (notFound.length > 0) { p3State.skus = p3State.skus.filter(s => !notFound.includes(s.name)); renderP3Chips(); }
+                if (p3State.skus.length === 0) { document.getElementById('p3_skuStatus').textContent = 'Hiçbir SKU bulunamadı.'; return; }
+                p3State.countries = [...allCountries].sort(); p3State.selCountries = [...p3State.countries];
+                document.getElementById('p3_skuStatus').textContent = `OK: ${totalRows} rows · ${p3State.countries.length} countries · ${p3State.skus.length} SKU`;
+                p3BuildCountryGrid(); p3BuildMetricRow(); document.getElementById('p3_step3').style.display = 'block';
+            } catch (e) { document.getElementById('p3_skuStatus').textContent = 'ERROR: ' + e; }
+        }
+
+        function p3BuildCountryGrid() {
+            const grid = document.getElementById('p3_countryGrid'); grid.innerHTML = '';
+            const allChip = document.createElement('span'); allChip.className = 'badge badge-blue'; allChip.style.cursor = 'pointer'; allChip.textContent = 'All';
+            allChip.onclick = () => { p3State.selCountries = [...p3State.countries]; p3RefreshCountries(); }; grid.appendChild(allChip);
+            p3State.countries.forEach(c => {
+                const chip = document.createElement('span');
+                chip.className = 'badge ' + (p3State.selCountries.includes(c) ? 'badge-blue' : ''); chip.dataset.country = c;
+                chip.style.cssText = 'cursor:pointer;border:1px solid var(--border);'; chip.textContent = c;
+                chip.onclick = () => { const idx = p3State.selCountries.indexOf(c); if (idx >= 0) p3State.selCountries.splice(idx, 1); else p3State.selCountries.push(c); p3RefreshCountries(); };
+                grid.appendChild(chip);
+            });
+        }
+        function p3RefreshCountries() {
+            document.querySelectorAll('#p3_countryGrid .badge[data-country]').forEach(ch => {
+                ch.className = 'badge ' + (p3State.selCountries.includes(ch.dataset.country) ? 'badge-blue' : '');
+            });
+        }
+
+        function p3BuildMetricRow() {
+            const row = document.getElementById('p3_metricRow'); row.innerHTML = '';
+            p3State.metrics.forEach((m, i) => {
+                const pill = document.createElement('span');
+                pill.className = 'badge ' + (i === 0 ? 'badge-blue' : ''); pill.style.cursor = 'pointer'; pill.dataset.col = m.col;
+                pill.textContent = `${m.col} — ${m.label}`;
+                pill.onclick = () => {
+                    const idx = p3State.selMetrics.indexOf(m.col); if (idx >= 0) p3State.selMetrics.splice(idx, 1); else p3State.selMetrics.push(m.col);
+                    document.querySelectorAll('#p3_metricRow .badge').forEach(p => p.className = 'badge ' + (p3State.selMetrics.includes(p.dataset.col) ? 'badge-blue' : ''));
+                };
+                row.appendChild(pill);
+            });
+        }
+
+        async function p3BuildChart() {
+            if (p3State.selMetrics.length === 0) return;
+            p3State.chartDataCache = {};
+            for (const s of p3State.skus) {
+                p3State.chartDataCache[s.name] = {};
+                for (const mc of p3State.selMetrics) {
+                    const res = await fetch('/api/phase3/chart_data', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ excel_path: p3State.excelPath, sheet_name: p3State.sheetName, sku: s.name, countries: p3State.selCountries, metric_col: mc })
+                    });
+                    const data = await res.json(); if (res.ok && data.labels && data.labels.length > 0) p3State.chartDataCache[s.name][mc] = data;
+                }
+            }
+            p3RebuildCharts();
+        }
+
+        function p3RebuildCharts() {
+            p3ChartInstances.forEach(ci => ci.destroy()); p3ChartInstances = [];
+            const container = document.getElementById('p3_chartsContainer'); container.innerHTML = '';
+            const visibleSkus = p3State.skus.filter(s => s.visible);
+            for (const mc of p3State.selMetrics) {
+                const merged = []; let label = mc;
+                for (const s of visibleSkus) {
+                    const data = (p3State.chartDataCache[s.name] || {})[mc]; if (!data) continue; label = data.metric_label;
+                    data.datasets.forEach(ds => merged.push({ country: `${s.name} — ${ds.country}`, data: ds.data }));
+                }
+                if (merged.length === 0) continue;
+                const block = document.createElement('div'); block.style.cssText = 'margin-bottom:20px;';
+                const title = document.createElement('div'); title.style.cssText = 'font-size:14px;font-weight:700;margin-bottom:12px;';
+                title.textContent = visibleSkus.map(s => s.name).join(' / ') + ' — ' + label; block.appendChild(title);
+                const canvas = document.createElement('canvas'); canvas.style.maxHeight = '400px'; block.appendChild(canvas); container.appendChild(block);
+                const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+                const datasets = merged.map((ds, i) => ({
+                    label: ds.country, data: ALL_MONTHS.map(m => { const v = ds.data[String(m)]; return v == null ? null : v; }),
+                    borderColor: PALETTE[i % PALETTE.length], backgroundColor: PALETTE[i % PALETTE.length] + '33', pointRadius: 5, borderWidth: 2, tension: 0.3, spanGaps: false
+                }));
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                const ci = new Chart(canvas.getContext('2d'), {
+                    type: 'line', data: { labels: ALL_MONTHS.map(m => `${MONTH_NAMES[m]}`), datasets },
+                    options: {
+                        responsive: true, interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { labels: { color: isDark ? '#8b949e' : '#656d76', font: { size: 11 } } },
+                            tooltip: { callbacks: { label: ctx => { const v = ctx.parsed.y; return v === null ? `${ctx.dataset.label}: —` : `${ctx.dataset.label}: ${v.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`; } } }
+                        },
+                        scales: {
+                            x: { ticks: { color: isDark ? '#8b949e' : '#656d76', font: { size: 11 } }, grid: { color: isDark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)' } },
+                            y: { ticks: { color: isDark ? '#8b949e' : '#656d76', font: { size: 11 } }, grid: { color: isDark ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)' } }
+                        }
+                    }
+                });
+                p3ChartInstances.push(ci);
+            }
+            if (container.children.length > 0) {
+                document.getElementById('p3_chartPanel').style.display = 'block';
+                document.getElementById('p3_drillBtn').style.display = 'inline-block';
+                container.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        // ═══════════════ PHASE 3: DRILL-DOWN ═══════════════
+        let p3DrillDataMap = {};
+        let p3DrillColFilter = { gercek: true, ongoru: true, error: true, saving_mip: true };
+
+        function p3ToggleDrillCol(col, el) {
+            p3DrillColFilter[col] = !p3DrillColFilter[col];
+            el.style.opacity = p3DrillColFilter[col] ? '1' : '0.35';
+            p3RenderDrillTables();
+        }
+
+        async function p3LoadSkuList() {
+            const p2path = document.getElementById('p3_phase2').value;
+            if (!p2path) return;
+            const container = document.getElementById('p3_skuTableBody');
+            container.innerHTML = '<tr><td colspan="5" style="text-align:center">Yükleniyor...</td></tr>';
+            try {
+                const res = await fetch('/api/phase3/sku_list', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phase2_path: p2path })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                p3AllSkusSummary = data; // global cache
+                p3RenderSkuTable(data);
+            } catch (e) {
+                container.innerHTML = `<tr><td colspan="5" style="color:var(--red)">${e.message}</td></tr>`;
+            }
+        }
+
+        let p3AllSkusSummary = [];
+        let p3SelectedSku = null;
+
+        async function p3LoadSkuList() {
+            const p2path = document.getElementById('p3_phase2').value;
+            if (!p2path) return;
+            const container = document.getElementById('p3_skuTableBody');
+            container.innerHTML = '<tr><td colspan="3" style="text-align:center">Yükleniyor...</td></tr>';
+            try {
+                const res = await fetch('/api/phase3/sku_list', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phase2_path: p2path })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+                p3AllSkusSummary = data;
+                p3RenderSkuTable(data);
+
+                // Select FIRST item by default if available
+                if (data.length > 0) {
+                    p3UpdateSummaryCard(data[0].sku);
+                }
+            } catch (e) {
+                container.innerHTML = `<tr><td colspan="3" style="color:var(--red)">${e.message}</td></tr>`;
+            }
+        }
+
+        function p3RenderSkuTable(list) {
+            const body = document.getElementById('p3_skuTableBody');
+            body.innerHTML = '';
+            list.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.style.cursor = 'pointer';
+                if (p3SelectedSku === s.sku) tr.style.background = 'rgba(124,58,237,0.1)';
+                tr.onclick = () => p3UpdateSummaryCard(s.sku);
+                const dColor = s.delta > 0 ? 'var(--red)' : '#059669';
+                tr.innerHTML = `
+                    <td style="text-align:left; font-weight:600">${s.sku}</td>
+                    <td style="font-size:11px; color:var(--muted)">${s.parts}</td>
+                    <td style="color:${dColor}; font-weight:600; font-family:'DM Mono',monospace">${s.delta.toLocaleString('tr-TR', {minimumFractionDigits:2})}</td>
+                    <td style="color:${dColor}; font-weight:700">${s.delta_pct > 0 ? '+' : ''}${s.delta_pct}%</td>
+                `;
+                body.appendChild(tr);
+            });
+        }
+
+        let p3ContribSort = { key: 'rel_impact', mode: 1 };
+        function p3UpdateSummaryCard(sku) {
+            p3SelectedSku = sku;
+            const s = p3AllSkusSummary.find(x => x.sku === sku);
+            if (!s) return;
+
+            document.getElementById('p3_skuSummaryCard').style.display = 'block';
+            document.getElementById('p3_sumSku').textContent = `SKU: ${s.sku}`;
+            document.getElementById('p3_sumJan').textContent = s.p_start.toLocaleString('tr-TR');
+            document.getElementById('p3_sumDec').textContent = s.p_end.toLocaleString('tr-TR');
+            document.getElementById('p3_sumDeltaPct').textContent = `${s.delta_pct > 0 ? '+' : ''}${s.delta_pct}%`;
+
+            p3RenderContributors(s.top_contributors);
+
+            // Visual active state refresh
+            const rows = document.querySelectorAll('#p3_skuTableBody tr');
+            rows.forEach(r => {
+                const skuInRow = r.cells[1].textContent;
+                r.style.background = skuInRow === sku ? 'rgba(124,58,237,0.1)' : '';
+            });
+
+            p3State.skus = [{ name: sku, visible: true }];
+            p3State.sku_meta = { name: sku };
+            p3LoadSkuMeta(sku);
+
+            // AUTO-START DRILLDOWN
+            setTimeout(() => p3StartDrilldown(), 50);
+        }
+
+        function p3RenderContributors(list) {
+            const listEl = document.getElementById('p3_topContributorsList');
+            const sorted = [...list].sort((a,b) => (a[p3ContribSort.key] - b[p3ContribSort.key]) * p3ContribSort.mode);
+
+            listEl.innerHTML = `
+                <table class="p3-contrib-table">
+                    <thead>
+                        <tr>
+                            <th style="text-align:left">PROJE / SC</th>
+                            <th onclick="p3SortContribs('impact'); event.stopPropagation();" style="cursor:pointer; color:var(--accent)">IMPACT Δ€ ▲▼</th>
+                            <th onclick="p3SortContribs('rel_impact'); event.stopPropagation();" style="cursor:pointer; color:var(--accent)">% ▲▼</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${sorted.map(c => {
+                            const cColor = c.impact > 0 ? 'var(--red)' : '#059669';
+                            return `
+                            <tr class="p3-contrib-row" onclick="p3SelectProject('${c.sc}')">
+                                <td>
+                                    <div style="font-weight:600">${c.sc}</div>
+                                    <div style="font-size:9px; color:var(--muted)">${c.case_label}</div>
+                                </td>
+                                <td style="text-align:right; font-weight:700; color:${cColor}">
+                                    ${c.impact > 0 ? '+' : ''}${c.impact.toLocaleString('tr-TR', {minimumFractionDigits:2})}
+                                </td>
+                                <td style="text-align:right; color:${cColor}">
+                                    ${c.impact > 0 ? '+' : ''}${c.rel_impact}%
+                                </td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function p3SortContribs(key) {
+            if (p3ContribSort.key === key) p3ContribSort.mode *= -1;
+            else { p3ContribSort.key = key; p3ContribSort.mode = -1; }
+            const s = p3AllSkusSummary.find(x => x.sku === p3SelectedSku);
+            if (s) p3RenderContributors(s.top_contributors);
+        }
+
+        function p3SelectProject(sc) {
+            const searchInput = document.getElementById('p3_drillSearchInput');
+            if (searchInput) {
+                searchInput.value = sc;
+                p3OnDrillSearch(sc);
+                
+                // ALSO UPDATE CHART IMMEDIATELY
+                if (p3CurrentDrillData && p3CurrentDrillData.details) {
+                    const partData = p3CurrentDrillData.details.find(x => x.sc === sc);
+                    if (partData) {
+                        p3UpdateDrillChart(partData, `Project: ${sc}`);
+                    }
+                }
+                
+                document.getElementById('p3_drillPanel').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        async function p3LoadSkuMeta(sku) {
+            const path = document.getElementById('p3_excel').value;
+            const sheet = document.getElementById('p3_sheetSelect').value;
+            if (!path || !sheet) return;
+            try {
+                const res = await fetch('/api/phase3/sku_meta', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ excel_path: path, sheet_name: sheet, sku: sku })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    p3RenderMetaControls(data);
+                    document.getElementById('p3_step3').style.display = 'block';
+                }
+            } catch (e) { }
+        }
+
+        let p3SkuSort = { key: 'sku', mode: 1 };
+        function p3SortSkuTable(key) {
+            if (p3SkuSort.key === key) p3SkuSort.mode *= -1;
+            else { p3SkuSort.key = key; p3SkuSort.mode = 1; }
+            const q = document.getElementById('p3_skuSearch').value.toUpperCase();
+            let list = q ? p3AllSkusSummary.filter(s => s.sku.includes(q)) : p3AllSkusSummary;
+
+            list.sort((a, b) => {
+                let vA = a[key], vB = b[key];
+                if (typeof vA === 'string') return vA.localeCompare(vB) * p3SkuSort.mode;
+                return (vA - vB) * p3SkuSort.mode;
+            });
+            p3RenderSkuTable(list);
+        }
+
+        function p3FilterSkuTable() {
+            p3SortSkuTable(p3SkuSort.key);
+        }
+
+        let p3DrillChartInstance = null;
+
+        async function p3StartDrilldown() {
+            const p2path = document.getElementById('p3_phase2').value;
+            if (!p2path) {
+                document.getElementById('p3_drillStatus').textContent = 'Phase 2 dosyası seçin.';
+                return;
+            }
+            const skuName = p3State.skus[0]?.name;
+            if (!skuName) return;
+
+            document.getElementById('p3_drillPanel').style.display = 'block';
+            document.getElementById('p3_drillStatus').textContent = `Loading ${skuName}...`;
+
+            try {
+                const res = await fetch('/api/phase3/drilldown', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phase2_path: p2path, sku: skuName })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error);
+
+                p3DrillDataMap[skuName] = data;
+                document.getElementById('p3_drillStatus').textContent = `OK: ${skuName}`;
+
+                // Render Chart and Table
+                p3RenderDrillView(skuName);
+            } catch (e) {
+                document.getElementById('p3_drillStatus').textContent = 'ERROR: ' + e.message;
+            }
+            document.getElementById('p3_drillPanel').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        let p3CurrentDrillData = null;
+        let p3DrillSort = { key: null, mode: 1 };
+        let p3DrillSearch = "";
+
+        function p3RenderDrillView(skuName) {
+            const container = document.getElementById('p3_drillContainer');
+            p3CurrentDrillData = p3DrillDataMap[skuName];
+
+            // RESET FILTERS for new SKU
+            p3DrillSearch = "";
+            p3DrillSort = { key: null, mode: 1 };
+            p3DrillCaseFilter = { 1: true, 2: true, 3: true, 4: true };
+            p3DrillPidOnly = false;
+            container.innerHTML = `
+                <div class="panel" style="margin-bottom:14px; background:rgba(13,17,23,0.3)">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 id="p3_chartTitle" style="margin:0; color:var(--accent)">📦 ${skuName} Veri Analizi</h4>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn btn-outline" style="font-size:10px; padding:4px 10px;" onclick="p3UpdateDrillChart(p3CurrentDrillData.summary, 'Total: ${skuName}')">Reset to Total</button>
+                        </div>
+                    </div>
+                    <div style="height:350px">
+                        <canvas id="p3_drillChart"></canvas>
+                    </div>
+                </div>
+                <div class="panel" style="background:rgba(13,17,23,0.1); border:1px solid var(--border)">
+                    <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div style="display:flex; gap:10px; align-items:center;">
+                                <input type="text" class="form-input" placeholder="SC veya PID ara..." id="p3_drillSearchInput" 
+                                       style="width:200px; font-size:12px;" oninput="p3OnDrillSearch(this.value)">
+                                <div style="display:flex; gap:4px;">
+                                    <button class="btn btn-tag" onclick="p3ToggleDrillCol('gercek', this)">G.</button>
+                                    <button class="btn btn-tag" onclick="p3ToggleDrillCol('ongoru', this)">Ö.</button>
+                                    <button class="btn btn-tag" onclick="p3ToggleDrillCol('error', this)">E.</button>
+                                    <button class="btn btn-tag" onclick="p3ToggleDrillCol('saving_mip', this)">S.</button>
+                                </div>
+                            </div>
+                            <div style="font-size:11px; color:var(--muted)">Başlıklara tıklayarak sıralayabilirsiniz.</div>
+                        </div>
+                        <div style="display:flex; gap:6px; align-items:center; border-top:1px solid var(--border); padding-top:10px;">
+                            <span style="font-size:10px; color:var(--muted); font-weight:700">CASES:</span>
+                            <button class="btn btn-accent btn-xs" onclick="p3ToggleCaseFilter(4, this)">Normal</button>
+                            <button class="btn btn-accent btn-xs" onclick="p3ToggleCaseFilter(2, this)">Yeni</button>
+                            <button class="btn btn-accent btn-xs" onclick="p3ToggleCaseFilter(1, this)">Delayed</button>
+                            <button class="btn btn-accent btn-xs" onclick="p3ToggleCaseFilter(3, this)">Silinen</button>
+                            <div style="width:1px; height:14px; background:var(--border); margin:0 4px;"></div>
+                            <button class="btn btn-outline btn-xs" style="color:var(--accent)" id="p3_pidFilterBtn" onclick="p3TogglePidFilter(this)">PID Olanlar</button>
+                        </div>
+                    </div>
+                    <div id="p3_drillTableArea"></div>
+                </div>
+            `;
+
+            p3UpdateDrillChart(p3CurrentDrillData.summary, `Total: ${skuName}`);
+            p3RefreshDrillTable(skuName);
+        }
+
+        let p3DrillCaseFilter = { 1: true, 2: true, 3: true, 4: true };
+        let p3DrillPidOnly = false;
+
+        function p3OnDrillSearch(val) {
+            p3DrillSearch = val.toUpperCase();
+            p3RefreshDrillTable(p3State.skus[0].name);
+        }
+
+        function p3ToggleCaseFilter(caseId, el) {
+            p3DrillCaseFilter[caseId] = !p3DrillCaseFilter[caseId];
+            el.className = p3DrillCaseFilter[caseId] ? 'btn btn-accent btn-xs' : 'btn btn-outline btn-xs';
+            p3RefreshDrillTable(p3State.skus[0].name);
+        }
+
+        function p3TogglePidFilter(el) {
+            p3DrillPidOnly = !p3DrillPidOnly;
+            el.className = p3DrillPidOnly ? 'btn btn-accent btn-xs' : 'btn btn-outline btn-xs';
+            p3RefreshDrillTable(p3State.skus[0].name);
+        }
+
+        function p3OnDrillSort(key, metricType = 'gercek') {
+            if (p3DrillSort.key === key && p3DrillSort.metricType === metricType) p3DrillSort.mode *= -1;
+            else {
+                p3DrillSort.key = key;
+                p3DrillSort.metricType = metricType;
+                p3DrillSort.mode = 1;
+            }
+            p3RefreshDrillTable(p3State.skus[0].name);
+        }
+
+        function p3RefreshDrillTable(skuName) {
+            const tableArea = document.getElementById('p3_drillTableArea');
+            tableArea.innerHTML = p3BuildDrillHTML(p3CurrentDrillData, skuName);
+        }
+
+        function p3ToggleDrillCol(col, el) {
+            p3DrillColFilter[col] = !p3DrillColFilter[col];
+            el.style.background = p3DrillColFilter[col] ? 'var(--accent)' : 'transparent';
+            el.style.color = p3DrillColFilter[col] ? '#fff' : 'var(--muted)';
+            p3RefreshDrillTable(p3State.skus[0].name);
+        }
+
+        function p3UpdateDrillChart(source, title) {
+            const canvas = document.getElementById('p3_drillChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (p3DrillChartInstance) p3DrillChartInstance.destroy();
+
+            const labels = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `Month ${m}`);
+            const pData = [];
+            for (let m = 1; m <= 12; m++) pData.push(source.ongoru[m] || null);
+
+            const aData = [];
+            let lastValidIdx = -1;
+            for (let m = 1; m <= 12; m++) {
+                const v = source.gercek[m];
+                aData.push(v === undefined ? null : v);
+                if (v !== null && v !== undefined) lastValidIdx = m - 1;
+            }
+            const filteredAData = aData.map((v, i) => i <= lastValidIdx ? v : null);
+
+            document.getElementById('p3_chartTitle').textContent = title;
+
+            p3DrillChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Öngörü (Prediction)', data: pData, borderColor: '#7C3AED', borderDash: [5, 5], tension: 0.3, pointRadius: 4 },
+                        { label: 'Gerçekleşen (Actual)', data: filteredAData, borderColor: '#059669', borderWidth: 3, tension: 0.3, pointRadius: 5 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#8892b0' } } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8892b0' } },
+                        x: { grid: { display: false }, ticks: { color: '#8892b0' } }
+                    }
+                }
+            });
+        }
+
+        function p3BuildDrillHTML(data, skuName) {
+            const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+            const monthLabels = data.months || months.map(m => MONTH_NAMES[m]);
+            const { gercek: showG, ongoru: showO, error: showE, saving_mip: showS } = p3DrillColFilter;
+
+            // Filtering: Search + Case + PID
+            let rows = data.details.filter(r => p3DrillCaseFilter[r.case]);
+            if (p3DrillSearch) {
+                rows = rows.filter(r => (r.sc || '').toUpperCase().includes(p3DrillSearch) || (r.pid || '').toUpperCase().includes(p3DrillSearch));
+            }
+            if (p3DrillPidOnly) {
+                rows = rows.filter(r => r.pid && r.pid.trim() !== "" && r.pid !== "—" && r.pid !== "-");
+            }
+
+            // Sorting
+            if (p3DrillSort.key) {
+                const k = p3DrillSort.key;
+                const mT = p3DrillSort.metricType || 'gercek'; // gercek, ongoru, error, saving_mip
+                rows.sort((a, b) => {
+                    let vA, vB;
+                    if (typeof k === 'number') {
+                        vA = (a[mT] ? a[mT][k] : 0) || 0;
+                        vB = (b[mT] ? b[mT][k] : 0) || 0;
+                    } else {
+                        vA = a[k] || ''; vB = b[k] || '';
+                    }
+                    if (typeof vA === 'string') return vA.localeCompare(vB) * p3DrillSort.mode;
+                    return (vA - vB) * p3DrillSort.mode;
+                });
+            }
+
+            let html = '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+            const sortIco = (k, mt) => (p3DrillSort.key === k && p3DrillSort.metricType === mt) ? (p3DrillSort.mode === 1 ? ' ▴' : ' ▾') : '';
+
+            html += `<th style="text-align:left; cursor:pointer" onclick="p3OnDrillSort('sc')">SC${sortIco('sc')}</th>`;
+            html += `<th style="text-align:left; cursor:pointer" onclick="p3OnDrillSort('pid')">PID${sortIco('pid')}</th>`;
+            html += `<th>Case</th>`;
+
+            if (showG) months.forEach((m, i) => html += `<th style="color:#059669; font-size:10px; cursor:pointer" onclick="p3OnDrillSort(${m}, 'gercek')">G.${monthLabels[i]}${sortIco(m, 'gercek')}</th>`);
+            if (showO) months.forEach((m, i) => html += `<th style="color:#7C3AED; font-size:10px; cursor:pointer" onclick="p3OnDrillSort(${m}, 'ongoru')">Ö.${monthLabels[i]}${sortIco(m, 'ongoru')}</th>`);
+            if (showE) months.forEach((m, i) => html += `<th style="color:#DC2626; font-size:10px; cursor:pointer" onclick="p3OnDrillSort(${m}, 'error')">E.${monthLabels[i]}${sortIco(m, 'error')}</th>`);
+            if (showS) months.forEach((m, i) => html += `<th style="color:#10B981; font-size:10px; cursor:pointer" onclick="p3OnDrillSort(${m}, 'saving_mip')">S.${monthLabels[i]}${sortIco(m, 'saving_mip')}</th>`);
+            html += '</tr></thead><tbody>';
+
+            // Summary row (TOPLAM)
+            const fmtV = (v) => (v === null || v === undefined || v === '-' || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('tr-TR', { minimumFractionDigits: 1 }) : v);
+            html += `<tr style="font-weight:700; background:rgba(255,255,255,0.05); cursor:pointer" onclick="p3UpdateDrillChart(p3DrillDataMap['${skuName}'].summary, 'Total: ${skuName}')">`;
+            html += `<td colspan="3" style="text-align:left">📦 TOPLAM (Reset)</td>`;
+            if (showG) months.forEach(m => html += `<td style="font-size:10px">${fmtV(data.summary.gercek[m])}</td>`);
+            if (showO) months.forEach(m => html += `<td style="font-size:10px">${fmtV(data.summary.ongoru[m])}</td>`);
+            if (showE) months.forEach(m => html += `<td style="font-size:10px">${fmtV(data.summary.error[m])}</td>`);
+            if (showS) months.forEach(() => html += '<td></td>');
+            html += '</tr>';
+
+            rows.forEach((row) => {
+                const originalIdx = data.details.findIndex(x => x.pid === row.pid && x.sc === row.sc);
+                html += `<tr style="cursor:pointer" onclick="p3UpdateDrillChart(p3DrillDataMap['${skuName}'].details[${originalIdx}], 'Project: ${row.pid}')">`;
+
+                // JUMP LINK: Daha sağlam ve yan yana bir yapı
+                html += `<td style="text-align:left; font-size:11px">
+                            <div style="display:flex; align-items:center;">
+                                <span class="jump-link" onclick="event.stopPropagation(); p3JumpToCostMovement('${row.sc}')" 
+                                      title="Cost Movement Tracker'da bu parçayı analiz et">
+                                    🔗
+                                </span>
+                                <span style="font-family:'DM Mono', monospace">${row.sc}</span>
+                            </div>
+                         </td>`;
+
+                html += `<td style="text-align:left; font-size:11px">${row.pid}</td>`;
+                html += `<td><span class="badge ${row.case === 2 ? 'badge-green' : (row.case === 3 ? 'badge-red' : 'badge-blue')}" style="font-size:9px">${row.case_label}</span></td>`;
+                if (showG) months.forEach(m => html += `<td style="font-size:10px">${fmtV(row.gercek[m])}</td>`);
+                if (showO) months.forEach(m => {
+                    const cellVal = row.ongoru[m];
+                    const savingVal = (row.saving_mip && row.saving_mip[m]) ? row.saving_mip[m] : null;
+                    const hasSaving = savingVal !== null && Math.abs(savingVal) > 0.00001;
+
+                    if (hasSaving) {
+                        const pillStyle = 'background:rgba(16,185,129,0.15); color:#10B981; padding:2px 8px; border-radius:12px; border:1px solid rgba(16,185,129,0.3); font-weight:600; cursor:help;';
+                        const titleAtt = `title="Saving: ${fmtV(savingVal)} €"`;
+                        html += `<td style="font-size:10px;"><span style="${pillStyle}" ${titleAtt}>${fmtV(cellVal)}</span></td>`;
+                    } else {
+                        html += `<td style="font-size:10px;">${fmtV(cellVal)}</td>`;
+                    }
+                });
+                if (showE) months.forEach(m => html += `<td style="font-size:10px">${fmtV(row.error[m])}</td>`);
+                if (showS) months.forEach(m => html += `<td style="font-size:10px">${fmtV(row.saving_mip ? row.saving_mip[m] : null)}</td>`);
+                html += '</tr>';
+            });
+            html += '</tbody></table></div>';
+            return html;
+        }
+
+        function fmtV(v) {
+            if (v === null || v === undefined || v === '-' || v === '') return '—';
+            if (typeof v === 'number') return v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            return v;
+        }
+
+        /**
+         * Trend Analysis'den Cost Movement sayfasına akıllı geçiş yapar.
+         */
+        function p3JumpToCostMovement(sc) {
+            const sku = p3SelectedSku;
+            if (!sku || !sc) return;
+
+            // 1. Veri yüklü mü kontrol et?
+            // Eğer cmData yoksa veya başka bir SKU yüklüyse sadece uyar ve ÇIK (Sekme değiştirme)
+            if (!cmData || !String(cmCurrentSkuName).includes(String(sku).split(' ')[0])) {
+                const msg = `⚠️ Cost Movement sekmesinde "${sku.split(' ')[0]}" verisi henüz yüklü değil.\n\nLütfen önce 'Veriyi Güncelle' diyerek veya dosyaları seçerek bu SKU'yu analiz edin.`;
+                alert(msg);
+                return;
+            }
+
+            // 2. Veri varsa sekmeyi değiştir
+            switchTab('analytics');
+
+            // 3. Mevcut cmFilterPartsBySkuAndPart fonksiyonunu kullanarak detaya git
+            cmFilterPartsBySkuAndPart(sku, sc);
+        }
+
+        /* ══════════════════════════════════════════════════════════════
+           COST MOVEMENT TRACKER (Tab 4)
+           ══════════════════════════════════════════════════════════════ */
+        let cmData = null;    // cached API response
+        let cmAllParts = [];  // for search filtering
+        let cmBomChart = null;
+        let cmDetailChart = null;
+        let cmSelectedSheets = [];
+        let cmZcossPath = '';
+        let cmCurrentSkuName = '';
+
+        function cmToggleSetup() {
+            const p = document.getElementById('cm_setupPanel');
+            p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function p3ToggleSetup() {
+            const p = document.getElementById('p3_setupPanel');
+            const grid = document.getElementById('p3_topGrid');
+            if (p.style.display === 'none') {
+                p.style.display = 'block';
+                grid.style.gridTemplateColumns = '1fr 1fr';
+            } else {
+                p.style.display = 'none';
+                grid.style.gridTemplateColumns = '1fr';
+            }
+        }
+
+        async function cmLoadSheets() {
+            const sel = document.getElementById('cm_zcoss');
+            const fname = sel.value || sel.options[sel.selectedIndex]?.text;
+            if (!fname) return;
+            const pill = document.getElementById('cm_sheetPills');
+            pill.innerHTML = '<span style="color:var(--muted);font-size:11px">Yükleniyor…</span>';
+            cmSelectedSheets = [];
+            try {
+                const r = await fetch('/api/analytics/sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename: fname })
+                });
+                const d = await r.json();
+                if (d.error) { pill.innerHTML = `<span style="color:var(--red);font-size:11px">${d.error}</span>`; return; }
+                cmZcossPath = d.path || fname;
+                // Select ALL by default
+                cmSelectedSheets = [...d.sheets];
+                pill.innerHTML = '';
+                d.sheets.forEach(s => {
+                    const sp = document.createElement('span');
+                    sp.className = 'badge badge-green';
+                    sp.style.cursor = 'pointer';
+                    sp.textContent = s;
+                    sp.dataset.sheet = s;
+                    sp.onclick = () => {
+                        const idx = cmSelectedSheets.indexOf(s);
+                        if (idx >= 0) { cmSelectedSheets.splice(idx, 1); sp.className = 'badge'; sp.style.opacity = '0.5'; }
+                        else { cmSelectedSheets.push(s); sp.className = 'badge badge-green'; sp.style.opacity = '1'; }
+                    };
+                    pill.appendChild(sp);
+                });
+            } catch (e) { pill.innerHTML = `<span style="color:var(--red);font-size:11px">${e}</span>`; }
+        }
+
+        async function cmCompute() {
+            if (cmSelectedSheets.length < 2) { document.getElementById('cm_status').textContent = '❌ En az 2 sheet seçin.'; return; }
+            const status = document.getElementById('cm_status');
+            const btn = document.getElementById('cm_runBtn');
+            btn.disabled = true;
+            status.textContent = '⏳ Hesaplanıyor…';
+
+            try {
+                const r = await fetch('/api/analytics/compute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zcoss_path: cmZcossPath, sheets: cmSelectedSheets })
+                });
+                const d = await r.json();
+                if (d.error) { status.textContent = `❌ ${d.error}`; btn.disabled = false; return; }
+                cmData = d;
+                cmAllParts = d.all_parts || [];
+                cmRenderAll();
+                status.textContent = `✅ ${d.months.length} ay, ${d.summary.total_stock_codes} stok kodu analiz edildi.`;
+                document.getElementById('cm_setupPanel').style.display = 'none';
+            } catch (e) { status.textContent = `❌ ${e}`; }
+            btn.disabled = false;
+        }
+
+        function cmRenderAll() {
+            if (!cmData) return;
+            const s = cmData.summary;
+            // 5-card KPIs
+            document.getElementById('cm_kpi_avgFirst').textContent = '€' + s.avg_smc_first.toFixed(2);
+            const ytdPct = s.avg_smc_first ? ((s.avg_smc_last - s.avg_smc_first) / s.avg_smc_first * 100).toFixed(1) : '0';
+            document.getElementById('cm_kpi_avgLast').textContent = '€' + s.avg_smc_last.toFixed(2);
+            document.getElementById('cm_kpi_avgYtd').textContent = `YTD ${ytdPct}%`;
+            document.getElementById('cm_kpi_up').textContent = s.parts_with_increase;
+            document.getElementById('cm_kpi_down').textContent = s.parts_with_decrease;
+            document.getElementById('cm_kpi_stable').textContent = s.parts_stable;
+            document.getElementById('cm_kpiRow').style.display = 'grid';
+
+            // Show tabs and activate Overview
+            document.getElementById('cm_mainTabs').style.display = '';
+            cmSwitchSubTab('overview', document.querySelector('#cm_mainTabs .tab-btn'));
+
+            // Pre-render data for all tabs
+            cmRenderSkuTable();
+            cmRenderPartsTableInit(cmAllParts);
+            cmRenderOverview();
+        }
+
+        /* ── Sub-Tab Switching ──────────────────────────────────── */
+        let cmSkuChart = null;
+        let cmTrendChart = null;
+
+        function cmGetFullYearLabels(months) {
+            const base = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            let suffix = '';
+            if (months.length > 0 && months[0].includes('_')) {
+                suffix = '_' + months[0].split('_')[1];
+            }
+            let labels = [...months];
+            while (labels.length < 12) {
+                labels.push(base[labels.length] + suffix);
+            }
+            return labels;
+        }
+
+        function cmPadDataTo12(dataArray) {
+            let padded = [...dataArray];
+            while (padded.length < 12) {
+                padded.push(null);
+            }
+            return padded;
+        }
+
+        function cmSwitchSubTab(tabId, btn) {
+            // Toggle button active state
+            document.querySelectorAll('#cm_mainTabs .tab-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+
+            // Toggle pane visibility
+            document.querySelectorAll('.cm-sub-tab').forEach(p => p.style.display = 'none');
+            const pane = document.getElementById('cm_tab_' + tabId);
+            if (pane) pane.style.display = '';
+
+            // Lazy-render tab content
+            if (tabId === 'overview' && cmData) cmRenderOverview();
+            if (tabId === 'trend' && cmData) { cmRenderGroupTable(cmGroupMode || 'fn'); cmRenderTrendChart(); }
+
+            // Auto-select for SKU Deep Dive
+            if (tabId === 'sku' && cmData && cmFilteredSkus && cmFilteredSkus.length > 0) {
+                if (document.getElementById('cm_skuInfoPanel').style.display === 'none') {
+                    cmSelectSku(cmFilteredSkus[0].s);
+                }
+            }
+
+            // Auto-select for Part Deep Dive
+            if (tabId === 'part' && cmData && cmFilteredParts && cmFilteredParts.length > 0) {
+                if (document.getElementById('cm_detailPanel').style.display === 'none') {
+                    cmShowDetail(cmFilteredParts[0].c);
+                }
+            }
+        }
+
+        /* ── Overview Tab ──────────────────────────────────────── */
+        function cmRenderOverview() {
+            // Filter out 'Ana Ürün' checking both code and description
+            // Sort by absolute TOTAL impact (t_dc)
+            const sorted = cmAllParts.slice().filter(p => {
+                const codeStr = String(p.c || '').toLowerCase();
+                const descStr = String(p.n || '').toLowerCase();
+                return !codeStr.includes('ana ürün') && !descStr.includes('ana ürün');
+            }).sort((a, b) => (b.t_dc || b.dc || 0) - (a.t_dc || a.dc || 0));
+
+            const topInc = sorted.filter(p => (p.t_dc || p.dc || 0) > 0).slice(0, 10);
+            const topDec = sorted.filter(p => (p.t_dc || p.dc || 0) < 0).reverse().slice(0, 10);
+
+            const renderCards = (container, items, colorVar) => {
+                const el = document.getElementById(container);
+                el.innerHTML = '';
+                items.forEach((p, i) => {
+                    const card = document.createElement('div');
+                    card.className = 'cm-mover-card';
+                    card.onclick = () => { cmSwitchSubTab('part', document.querySelectorAll('#cm_mainTabs .tab-btn')[2]); setTimeout(() => cmShowDetail(p.c), 100); };
+
+                    const impactPerSkuVal = (p.i_dc !== undefined ? p.i_dc : p.dc || 0);
+                    const totalImpactVal = (p.t_dc || p.dc || 0);
+
+                    const unitDelta = (impactPerSkuVal > 0 ? '+' : '') + impactPerSkuVal.toFixed(3);
+                    const totalImpact = (totalImpactVal > 0 ? '+' : '') + totalImpactVal.toFixed(2);
+
+                    card.innerHTML = `
+                        <div class="rank">${i + 1}</div>
+                        <div class="info">
+                            <div class="name" title="${p.n}">${p.n || p.c}</div>
+                            <div class="tags" style="font-size:10px; opacity:0.7">
+                                <span style="font-family:DM Mono">${p.c}</span> · ${p.fn || ''} · ${p.cp || ''} · ${p.k.length} SKUs
+                            </div>
+                        </div>
+                        <div style="flex:1; text-align:center; font-size:11px; color:var(--muted)">
+                            Impact/SKU: <span style="color:${colorVar}; font-weight:600">€${unitDelta}</span> · 
+                            Total: <span style="color:${colorVar}; font-weight:600">€${totalImpact}</span>
+                        </div>
+                        <div class="delta" style="min-width:60px; text-align:right">
+                            <div class="pct" style="font-size:12px; font-weight:700; color:${colorVar}">${p.dp > 0 ? '+' : ''}${p.dp.toFixed(1)}%</div>
+                        </div>
+                        <div class="spark"><canvas width="60" height="24" id="cm_ov_${container}_${i}"></canvas></div>
+                    `;
+                    el.appendChild(card);
+                });
+                // Draw sparklines
+                items.forEach((p, i) => {
+                    const c = document.getElementById(`cm_ov_${container}_${i}`);
+                    if (c) cmDrawSparkline(c, p.m);
+                });
+            };
+            renderCards('cm_topInc', topInc, 'var(--red)');
+            renderCards('cm_topDec', topDec, 'var(--green)');
+
+            // BOM chart
+            cmRenderBomChart();
+
+            // BOM detail table
+            const bs = cmData.bom_shifts;
+            if (bs) {
+                const tbl = document.getElementById('cm_bomDetailTable');
+                tbl.querySelector('thead').innerHTML = '<tr><th>Dönem</th><th>Eklenen</th><th>Çıkarılan</th><th>Net €</th><th>SKU</th></tr>';
+                let body = '';
+
+                const fullMonths = cmGetFullYearLabels(cmData.months);
+                const bomFullLabels = [];
+                for (let i = 0; i < 11; i++) {
+                    bomFullLabels.push(`${fullMonths[i]}-${fullMonths[i + 1]}`);
+                }
+
+                bomFullLabels.forEach((label, i) => {
+                    const b = i < bs.length ? bs[i] : null;
+                    if (b) {
+                        const netColor = b.net_impact < 0 ? 'var(--green)' : b.net_impact > 0 ? 'var(--red)' : 'var(--text)';
+                        body += `<tr><td>${b.period || label}</td><td style="color:var(--green)">+${b.added}</td><td style="color:var(--red)">-${b.removed}</td>`;
+                        body += `<td style="color:${netColor};font-weight:600">${b.net_impact.toFixed(2)}</td><td>${b.skus_affected}</td></tr>`;
+                    } else {
+                        body += `<tr><td style="color:var(--muted)">${label}</td><td style="color:var(--muted)">—</td><td style="color:var(--muted)">—</td><td style="color:var(--muted)">—</td><td style="color:var(--muted)">—</td></tr>`;
+                    }
+                });
+                tbl.querySelector('tbody').innerHTML = body;
+            }
+        }
+
+        /* ── Group Table ──────────────────────────────────────────── */
+        let cmGroupMode = 'fn'; // 'fn' or 'cp'
+        let cmFilteredGroups = [];
+        let cmGroupSortCol = 'dp';
+        let cmGroupSortAsc = false;
+        let cmSelectedGroups = new Set(); // Hangi grupların grafikte çizileceğini tutar
+
+        function cmRenderGroupTable(mode) {
+            if (mode && mode !== cmGroupMode) {
+                cmGroupMode = mode;
+                cmSelectedGroups.clear(); // Mod değişince grafiği sıfırla
+            }
+
+            document.getElementById('cm_groupBtn_fn').style.borderColor = cmGroupMode === 'fn' ? 'var(--text)' : 'var(--border)';
+            document.getElementById('cm_groupBtn_fn').style.color = cmGroupMode === 'fn' ? 'var(--text)' : 'var(--muted)';
+            document.getElementById('cm_groupBtn_cp').style.borderColor = cmGroupMode === 'cp' ? 'var(--text)' : 'var(--border)';
+            document.getElementById('cm_groupBtn_cp').style.color = cmGroupMode === 'cp' ? 'var(--text)' : 'var(--muted)';
+
+            const groups = {};
+            const months = cmData.months;
+
+            cmAllParts.forEach(p => {
+                const key = (p[cmGroupMode] || 'Belirsiz').trim();
+                const k = key === '' ? 'Belirsiz' : key;
+                if (!groups[k]) {
+                    groups[k] = { name: k, count: 0, f: 0, l: 0, dc: 0, m: months.map(() => 0) };
+                }
+                groups[k].count++;
+                groups[k].f += p.f;
+                groups[k].l += p.l;
+                groups[k].dc += p.dc;
+                p.m.forEach((val, i) => {
+                    if (val !== null) groups[k].m[i] += val;
+                });
+            });
+
+            cmFilteredGroups = Object.values(groups).map(g => {
+                g.dp = g.f !== 0 ? (g.dc / g.f * 100) : 0;
+                return g;
+            });
+            cmSortDataGroups();
+
+            // Eğer hiç seçim yoksa (ilk yükleme vs), en yüksek fiyatlı/kritik ilk 3'ünü varsayılan olarak seç
+            if (cmSelectedGroups.size === 0 && cmFilteredGroups.length > 0) {
+                const topPicks = cmFilteredGroups.filter(g => g.name.toLowerCase() !== 'ana ürün' && g.name !== 'Belirsiz').slice(0, 3);
+                topPicks.forEach(g => cmSelectedGroups.add(g.name));
+            }
+
+            cmRenderGroupTableList();
+            cmRenderTrendChart(); // Grafiği sadece seçili olanlarla güncelle
+        }
+
+        function cmToggleGroup(groupName) {
+            if (cmSelectedGroups.has(groupName)) {
+                cmSelectedGroups.delete(groupName);
+            } else {
+                cmSelectedGroups.add(groupName);
+            }
+            cmRenderGroupTableList(); // Sadece checkbox (ui) güncellemesi
+            cmRenderTrendChart();     // Grafiği yeniden çiz
+        }
+
+        function cmClearGroupSelection() {
+            cmSelectedGroups.clear();
+            cmRenderGroupTableList();
+            cmRenderTrendChart();
+        }
+
+        function cmSortGroups(col) {
+            if (cmGroupSortCol === col) { cmGroupSortAsc = !cmGroupSortAsc; }
+            else { cmGroupSortCol = col; cmGroupSortAsc = false; }
+            cmSortDataGroups();
+            cmRenderGroupTableList();
+        }
+
+        function cmSortDataGroups() {
+            cmFilteredGroups.sort((a, b) => {
+                const valA = cmGroupSortCol === 'dc' ? a.dc : a.dp;
+                const valB = cmGroupSortCol === 'dc' ? b.dc : b.dp;
+                return cmGroupSortAsc ? (valA - valB) : (valB - valA);
+            });
+        }
+
+        function cmRenderGroupTableList() {
+            const months = cmData.months;
+            const fullLabels = cmGetFullYearLabels(months);
+            const tbl = document.getElementById('cm_groupTable');
+            let hdr = `<tr><th style="text-align:left; width: 40px;">Grafik</th><th style="text-align:left">${cmGroupMode === 'fn' ? 'Fonksiyon' : 'Komponent Kırılımı'}</th>`;
+            hdr += `<th>Parça Sayısı</th>`;
+            fullLabels.forEach(m => hdr += `<th>${m} ∑</th>`);
+            hdr += `<th>İlk → Son ∑</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortGroups('dc')">Δ ∑ ${cmGroupSortCol === 'dc' ? (cmGroupSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortGroups('dp')">Δ% Kümülatif ${cmGroupSortCol === 'dp' ? (cmGroupSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th>Trend</th></tr>`;
+            tbl.querySelector('thead').innerHTML = hdr;
+
+            let body = '';
+            cmFilteredGroups.forEach((g, idx) => {
+                const isSelected = cmSelectedGroups.has(g.name);
+                const dcColor = g.dc < -0.01 ? 'var(--green)' : g.dc > 0.01 ? 'var(--red)' : 'var(--text)';
+                const bgColor = isSelected ? 'var(--card-hover)' : 'inherit';
+
+                body += `<tr onclick="cmToggleGroup('${g.name}')" style="cursor:pointer; background:${bgColor};" onmouseover="this.style.background='var(--card-hover)'" onmouseout="this.style.background='${bgColor}'">`;
+                body += `<td style="text-align:center"><input type="checkbox" ${isSelected ? 'checked' : ''} style="cursor:pointer; pointer-events:none"></td>`;
+                body += `<td style="text-align:left;font-weight:600">${g.name}</td>`;
+                body += `<td style="color:var(--muted)">${g.count} Adet</td>`;
+
+                const paddedM = cmPadDataTo12(g.m);
+                paddedM.forEach(v => {
+                    body += `<td style="font-family:'DM Mono',monospace;font-size:11px">${v !== null ? v.toFixed(2) : '—'}</td>`;
+                });
+
+                body += `<td style="font-family:'DM Mono',monospace;font-size:11px;white-space:nowrap">`;
+                body += `<div style="color:var(--muted)">${g.f.toFixed(2)}</div>`;
+                body += `<div style="color:var(--text)">↳ ${g.l.toFixed(2)}</div>`;
+                body += `</td>`;
+                body += `<td style="color:${dcColor};font-weight:600">${g.dc.toFixed(2)}</td>`;
+                body += `<td style="color:${dcColor}">${g.dp.toFixed(1)}%</td>`;
+                body += `<td style="width:100px; max-width:120px;"><canvas id="cm_group_spark_${idx}" width="100" height="30"></canvas></td>`;
+                body += `</tr>`;
+            });
+            tbl.querySelector('tbody').innerHTML = body;
+
+            // Sparklineların çizilmesi
+            cmFilteredGroups.forEach((g, idx) => {
+                const ctx = document.getElementById(`cm_group_spark_${idx}`);
+                if (ctx) cmDrawSparkline(ctx, g.m);
+            });
+        }
+
+        /* ── SKU Table ──────────────────────────────────────────── */
+        let cmFilteredSkus = [];
+        let cmSkuSortCol = 'dc'; // 'dc' or 'dp'
+        let cmSkuSortAsc = false;
+
+        function cmRenderSkuTable() {
+            cmFilteredSkus = cmData.sku_trends.slice();
+            cmSortDataSkus();
+            cmRenderSkuTableList();
+        }
+
+        function cmSortSkus(col) {
+            if (cmSkuSortCol === col) { cmSkuSortAsc = !cmSkuSortAsc; }
+            else { cmSkuSortCol = col; cmSkuSortAsc = false; }
+            cmSortDataSkus();
+            cmRenderSkuTableList();
+        }
+
+        function cmSortDataSkus() {
+            cmFilteredSkus.sort((a, b) => {
+                const valA = cmSkuSortCol === 'dc' ? a.dc : a.dp;
+                const valB = cmSkuSortCol === 'dc' ? b.dc : b.dp;
+                return cmSkuSortAsc ? (valA - valB) : (valB - valA);
+            });
+        }
+
+        function cmFilterSkus() {
+            const q = (document.getElementById('cm_skuSearch').value || '').toLowerCase();
+            if (!q) { cmFilteredSkus = cmData.sku_trends.slice(); }
+            else {
+                cmFilteredSkus = cmData.sku_trends.filter(s => s.s.toLowerCase().includes(q));
+            }
+            cmSortDataSkus();
+            cmRenderSkuTableList();
+        }
+
+        function cmRenderSkuTableList() {
+            const tbl = document.getElementById('cm_skuTable');
+            // Simplified table for left-panel
+            let hdr = '<tr><th style="text-align:left">SKU</th><th>Parts</th><th style="text-align:center">Değişim (€)</th>';
+            hdr += `<th style="cursor:pointer" onclick="cmSortSkus('dc')">Δ€ ${cmSkuSortCol === 'dc' ? (cmSkuSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortSkus('dp')">Δ% ${cmSkuSortCol === 'dp' ? (cmSkuSortAsc ? '↑' : '↓') : '↕'}</th></tr>`;
+            tbl.querySelector('thead').innerHTML = hdr;
+            let body = '';
+            cmFilteredSkus.forEach((sk) => {
+                const dcColor = sk.dc < 0 ? 'var(--green)' : sk.dc > 0 ? 'var(--red)' : 'var(--text)';
+                const firstVal = (sk.f || 0).toFixed(2);
+                const lastVal = (sk.l || 0).toFixed(2);
+                body += `<tr style="cursor:pointer" onclick="cmSelectSku('${sk.s}')" onmouseover="this.style.background='var(--card-hover)'" onmouseout="this.style.background=''">`;
+                body += `<td style="text-align:left;font-family:'DM Mono',monospace;font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${sk.s}">${sk.s}</td>`;
+                body += `<td>${sk.sc_count}</td>`;
+                body += `<td style="text-align:center;font-size:10px;color:var(--muted)">${firstVal} <span style="opacity:0.5">→</span> ${lastVal}</td>`;
+                body += `<td style="color:${dcColor};font-weight:600;font-size:11px">${sk.dc.toFixed(2)}</td>`;
+                body += `<td style="color:${dcColor};font-size:11px">${sk.dp.toFixed(1)}%</td>`;
+                body += '</tr>';
+            });
+            tbl.querySelector('tbody').innerHTML = body;
+        }
+
+        function cmFilterPartsBySku(sku) {
+            // Navigate to Part Deep Dive with this SKU as filter
+            cmSwitchSubTab('part', document.querySelectorAll('#cm_mainTabs .tab-btn')[2]);
+            const searchInput = document.getElementById('cm_partSearch');
+            if (searchInput) {
+                searchInput.value = sku;
+                cmFilterParts();
+            }
+        }
+
+        function cmFilterPartsByPartCode(partCode) {
+            cmSwitchSubTab('part', document.querySelectorAll('#cm_mainTabs .tab-btn')[2]);
+            const searchInput = document.getElementById('cm_partSearch');
+            if (searchInput) {
+                searchInput.value = partCode;
+                cmFilterParts();
+            }
+            setTimeout(() => cmShowDetail(partCode), 100);
+        }
+
+        function cmFilterPartsBySkuAndPart(sku, partCode) {
+            cmSwitchSubTab('part', document.querySelectorAll('#cm_mainTabs .tab-btn')[2]);
+            const searchInput = document.getElementById('cm_partSearch');
+            if (searchInput) {
+                // Ensure we filter by SKU so that 'Back' shows the SKU's part list
+                searchInput.value = sku.split(' ')[0];
+                cmFilterParts();
+            }
+            setTimeout(() => cmShowDetail(partCode), 100);
+        }
+
+        /* ── SKU Deep Dive: Select SKU ─────────────────────────── */
+        function cmSelectSku(skuName) {
+            cmCurrentSkuName = skuName;
+            const sk = cmData.sku_trends.find(s => s.s === skuName);
+            if (!sk) return;
+
+            // Show info panel with metadata
+            document.getElementById('cm_skuInfoPanel').style.display = '';
+            const dcColor = sk.dc < 0 ? 'var(--green)' : sk.dc > 0 ? 'var(--red)' : 'var(--text)';
+            document.getElementById('cm_skuInfoMeta').innerHTML = `
+                <div style="font-size:12px;font-weight:700;margin-bottom:6px;font-family:'DM Mono',monospace">${sk.s}</div>
+                <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-bottom:4px">
+                    <span>Parts: <strong style="color:var(--text)">${sk.sc_count}</strong></span>
+                    <span>Platform: <strong style="color:var(--text)">${sk.cg || '—'}</strong></span>
+                </div>
+                <div style="font-size:13px;font-weight:700;color:${dcColor}">${sk.dc > 0 ? '+' : ''}${sk.dc.toFixed(2)}€ (${sk.dp.toFixed(1)}%)</div>
+            `;
+
+            // Render SKU line chart
+            const ctx = document.getElementById('cm_skuChart').getContext('2d');
+            if (cmSkuChart) cmSkuChart.destroy();
+            const months = cmData.months;
+            const fullLabels = cmGetFullYearLabels(months);
+            const color = sk.dc <= 0 ? '#3fb950' : '#f85149';
+            cmSkuChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: fullLabels,
+                    datasets: [{ label: sk.s, data: cmPadDataTo12(sk.m), borderColor: color, backgroundColor: color + '22', fill: true, tension: 0.3, pointRadius: 3, pointBackgroundColor: color, spanGaps: false }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y !== null ? '€' + c.parsed.y.toFixed(2) : '—' } } },
+                    scales: {
+                        x: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } },
+                        y: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } }
+                    }
+                }
+            });
+
+            // Render parts in this SKU (right panel)
+            document.getElementById('cm_skuPartsPanel').style.display = '';
+            document.getElementById('cm_skuPartsTitle').textContent = `⚙ Parçalar — ${sk.s.split(' ')[0]}`;
+            cmSkuFilteredParts = cmAllParts.filter(p => p.k.some(k => String(k).split(' ')[0] === skuName.split(' ')[0]));
+            cmSkuPartsSortCol = 'dc'; // Reset sorting on new SKU selection
+            cmSkuPartsSortAsc = false;
+            cmSortSkuPartsCol('dc', true);
+        }
+
+        let cmSkuPartsSortCol = 'dc';
+        let cmSkuPartsSortAsc = false;
+        let cmSkuFilteredParts = [];
+
+        function cmSortSkuPartsCol(col, initial = false) {
+            if (!initial) {
+                if (cmSkuPartsSortCol === col) { cmSkuPartsSortAsc = !cmSkuPartsSortAsc; }
+                else { cmSkuPartsSortAsc = false; cmSkuPartsSortCol = col; }
+            }
+            cmSkuFilteredParts.sort((a, b) => {
+                const valA = cmSkuPartsSortCol === 'dc' ? a.dc : a.dp;
+                const valB = cmSkuPartsSortCol === 'dc' ? b.dc : b.dp;
+                return cmSkuPartsSortAsc ? (valA - valB) : (valB - valA);
+            });
+            cmRenderSkuPartsTable();
+        }
+
+        function cmRenderSkuPartsTable() {
+            const ptbl = document.getElementById('cm_skuPartsTable');
+            let hdr = '<tr><th style="text-align:left;width:190px;min-width:190px">Stok Bilgisi</th>';
+            hdr += `<th style="cursor:pointer" onclick="cmSortSkuPartsCol('dc')">Δ€ ${cmSkuPartsSortCol === 'dc' ? (cmSkuPartsSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortSkuPartsCol('dp')">Δ% ${cmSkuPartsSortCol === 'dp' ? (cmSkuPartsSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th>Trend</th></tr>`;
+            ptbl.querySelector('thead').innerHTML = hdr;
+
+            let pbody = '';
+            cmSkuFilteredParts.forEach((p, i) => {
+                if (p.c && p.c.toLowerCase().includes('ana ürün')) return;
+
+                const dc2 = p.dc < 0 ? 'var(--green)' : p.dc > 0 ? 'var(--red)' : 'var(--text)';
+                pbody += `<tr style="cursor:pointer" onclick="cmFilterPartsBySkuAndPart(cmCurrentSkuName, '${p.c}')" onmouseover="this.style.background='var(--card-hover)'" onmouseout="this.style.background=''">`;
+
+                pbody += `<td style="text-align:left;padding:6px 12px">`;
+                pbody += `<div style="font-weight:600;font-family:'DM Mono',monospace;font-size:12px;color:var(--text);margin-bottom:2px">${p.c}</div>`;
+                pbody += `<div style="font-size:11px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.n}">${p.n || '—'}</div>`;
+                pbody += `<div style="font-size:10px;color:var(--dropdown-fg);margin-top:2px">${p.fn || '—'}</div>`;
+                pbody += `</td>`;
+
+                pbody += `<td style="color:${dc2};font-weight:600;font-size:11px">${p.dc.toFixed(2)}</td>`;
+                pbody += `<td style="color:${dc2};font-size:11px">${p.dp.toFixed(1)}%</td>`;
+                pbody += `<td><canvas id="cm_skupart_${i}" width="60" height="20"></canvas></td>`;
+                pbody += '</tr>';
+            });
+            ptbl.querySelector('tbody').innerHTML = pbody;
+            cmSkuFilteredParts.forEach((p, i) => {
+                const c = document.getElementById(`cm_skupart_${i}`);
+                if (c) cmDrawSparkline(c, p.m);
+            });
+        }
+
+        function cmDrawSparkline(canvas, prices) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            const valid = prices.filter(p => p !== null);
+            if (valid.length < 2) return;
+
+            const min = Math.min(...valid);
+            const max = Math.max(...valid);
+            const range = max - min || 1;
+
+            const color = valid[valid.length - 1] <= valid[0] ? '#3fb950' : '#f85149';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+
+            let started = false;
+            prices.forEach((p, i) => {
+                if (p === null) return;
+                const x = (i / (prices.length - 1)) * w;
+                const y = h - ((p - min) / range) * (h - 4) - 2;
+                if (!started) { ctx.moveTo(x, y); started = true; }
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        /* ── BOM Shift Chart ────────────────────────────────────── */
+        function cmRenderBomChart() {
+            const bs = cmData.bom_shifts;
+            if (!bs || bs.length === 0) return;
+
+            const ctx = document.getElementById('cm_bomChart').getContext('2d');
+            if (cmBomChart) cmBomChart.destroy();
+
+            const fullMonths = cmGetFullYearLabels(cmData.months);
+            const bomFullLabels = [];
+            for (let i = 0; i < 11; i++) {
+                bomFullLabels.push(`${fullMonths[i]}-${fullMonths[i + 1]}`);
+            }
+
+            const paddedAdded = bomFullLabels.map((l, i) => i < bs.length ? bs[i].added : 0);
+            const paddedRemoved = bomFullLabels.map((l, i) => i < bs.length ? bs[i].removed : 0);
+
+            cmBomChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: bomFullLabels,
+                    datasets: [
+                        {
+                            label: 'Eklenen',
+                            data: paddedAdded,
+                            backgroundColor: 'rgba(63,185,80,0.7)',
+                            borderColor: '#3fb950',
+                            borderWidth: 1,
+                        },
+                        {
+                            label: 'Çıkarılan',
+                            data: paddedRemoved,
+                            backgroundColor: 'rgba(248,81,73,0.7)',
+                            borderColor: '#f85149',
+                            borderWidth: 1,
+                        },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: '#e6edf3', font: { family: "'DM Sans'" } } },
+                        tooltip: {
+                            callbacks: {
+                                afterBody: function (items) {
+                                    const idx = items[0].dataIndex;
+                                    return `Net Etki: ${bs[idx].net_impact.toFixed(2)}\nEtkilenen SKU: ${bs[idx].skus_affected}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } },
+                        y: { beginAtZero: true, ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } }
+                    }
+                }
+            });
+        }
+
+        /* ── Parts Table ────────────────────────────────────────── */
+        let cmFilteredParts = [];
+        let cmPartsSortCol = 'dc'; // 'dc' or 'dp'
+        let cmPartsSortAsc = false;
+
+        function cmRenderPartsTableInit(parts) {
+            cmFilteredParts = parts.slice();
+            cmSortDataParts();
+            cmRenderPartsTableList();
+        }
+
+        function cmSortParts(col) {
+            if (cmPartsSortCol === col) {
+                cmPartsSortAsc = !cmPartsSortAsc;
+            } else {
+                cmPartsSortCol = col;
+                cmPartsSortAsc = false;
+            }
+            cmSortDataParts();
+            cmRenderPartsTableList();
+        }
+
+        function cmSortDataParts() {
+            cmFilteredParts.sort((a, b) => {
+                const valA = cmPartsSortCol === 'dc' ? a.dc : a.dp;
+                const valB = cmPartsSortCol === 'dc' ? b.dc : b.dp;
+                return cmPartsSortAsc ? (valA - valB) : (valB - valA);
+            });
+        }
+
+        function cmRenderPartsTableList() {
+            const months = cmData.months;
+            const fullLabels = cmGetFullYearLabels(months);
+            const tbl = document.getElementById('cm_partsTable');
+
+            let hdr = '<tr><th style="text-align:left;width:190px;min-width:190px">Stok Bilgisi</th>';
+            fullLabels.forEach(m => hdr += `<th>${m}</th>`);
+            hdr += `<th>İlk → Son</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortParts('dc')">Δ ${cmPartsSortCol === 'dc' ? (cmPartsSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `<th style="cursor:pointer" onclick="cmSortParts('dp')">Δ% ${cmPartsSortCol === 'dp' ? (cmPartsSortAsc ? '↑' : '↓') : '↕'}</th>`;
+            hdr += `</tr>`;
+            tbl.querySelector('thead').innerHTML = hdr;
+
+            let body = '';
+            cmFilteredParts.forEach((p) => {
+                if (p.c && p.c.toLowerCase().includes('ana ürün')) return;
+
+                const dcColor = p.dc < 0 ? 'var(--green)' : p.dc > 0 ? 'var(--red)' : 'var(--text)';
+                body += `<tr style="cursor:pointer" onclick="cmShowDetail('${p.c}')" onmouseover="this.style.background='var(--card-hover)'" onmouseout="this.style.background=''">`;
+
+                body += `<td style="text-align:left;padding:6px 12px">`;
+                body += `<div style="font-weight:600;font-family:'DM Mono',monospace;font-size:12px;color:var(--text);margin-bottom:2px" title="${p.k.join(', ')}">${p.c} <span style="font-weight:normal; font-size:10px; color:var(--muted)">| SKUs: ${p.k.length}</span></div>`;
+                body += `<div style="font-size:11px;color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.n}">${p.n || '—'}</div>`;
+                body += `<div style="font-size:10px;color:var(--dropdown-fg);margin-top:2px">${p.fn || '—'} • ${p.cp || '—'}</div>`;
+                body += `</td>`;
+
+                const paddedM = cmPadDataTo12(p.m);
+                paddedM.forEach(v => {
+                    body += `<td style="font-family:'DM Mono',monospace;font-size:11px">${v !== null ? v.toFixed(2) : '—'}</td>`;
+                });
+
+                body += `<td style="font-family:'DM Mono',monospace;font-size:11px;white-space:nowrap">`;
+                body += `<div style="color:var(--muted)">${p.f.toFixed(2)}</div>`;
+                body += `<div style="color:var(--text)">↳ ${p.l.toFixed(2)}</div>`;
+                body += `</td>`;
+
+                body += `<td style="color:${dcColor};font-weight:600">${p.dc.toFixed(2)}</td>`;
+                body += `<td style="color:${dcColor}">${p.dp.toFixed(1)}%</td>`;
+                body += '</tr>';
+            });
+            tbl.querySelector('tbody').innerHTML = body;
+        }
+
+        function cmFilterParts() {
+            const q = (document.getElementById('cm_partSearch').value || '').toLowerCase();
+            if (!q) { cmRenderPartsTableInit(cmAllParts); return; }
+            const filtered = cmAllParts.filter(p =>
+                p.c.toLowerCase().includes(q) ||
+                p.k.some(s => s.toLowerCase().includes(q))
+            );
+            cmRenderPartsTableInit(filtered);
+        }
+
+        /* ── Part Detail Chart ──────────────────────────────────── */
+        let cmSelectedPartCode = null;
+
+        function cmCloseDetail() {
+            cmSelectedPartCode = null;
+            document.getElementById('cm_partListPanel').style.display = '';
+            document.getElementById('cm_detailArea').style.display = 'none';
+            if (cmDetailChart) { cmDetailChart.destroy(); cmDetailChart = null; }
+        }
+
+        function cmShowDetail(sc) {
+            // Toggle: clicking the same part again closes the detail
+            if (cmSelectedPartCode === sc) { cmCloseDetail(); return; }
+
+            const part = cmAllParts.find(x => x.c === sc);
+            if (!part) return;
+
+            cmSelectedPartCode = sc;
+
+            // Hide table, show detail area
+            document.getElementById('cm_partListPanel').style.display = 'none';
+            document.getElementById('cm_detailArea').style.display = '';
+
+            document.getElementById('cm_detailTitle').textContent = `📈 ${part.c}`;
+            document.getElementById('cm_detailDesc').textContent = part.n || '';
+            document.getElementById('cm_detailFunc').innerHTML = `Fonksiyon: <strong style="color:#e6edf3">${part.fn || '—'}</strong>`;
+            document.getElementById('cm_detailComp').innerHTML = `Komponent: <strong style="color:#e6edf3">${part.cp || '—'}</strong>`;
+            document.getElementById('cm_detailQty').innerHTML = `BOM Adeti: <strong style="color:#e6edf3">${part.q !== undefined ? part.q : '—'}</strong>`;
+
+            const ctx = document.getElementById('cm_detailChart').getContext('2d');
+            if (cmDetailChart) cmDetailChart.destroy();
+
+            const months = cmData.months;
+            const fullLabels = cmGetFullYearLabels(months);
+            const color = part.dc <= 0 ? '#3fb950' : '#f85149';
+
+            cmDetailChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: fullLabels,
+                    datasets: [{ label: part.c, data: cmPadDataTo12(part.m), borderColor: color, backgroundColor: color + '22', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: color, spanGaps: false }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y !== null ? `€${c.parsed.y.toFixed(4)}` : '—' } } },
+                    scales: {
+                        x: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } },
+                        y: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } }
+                    }
+                }
+            });
+
+            // SKU badges
+            const skuList = document.getElementById('cm_partSkuList');
+            skuList.innerHTML = '';
+            (part.k || []).forEach(skuId => {
+                const skuData = cmData.sku_trends.find(s => String(s.s).includes(String(skuId)));
+                const el = document.createElement('span');
+                el.className = 'badge';
+                el.style.cssText = 'cursor:pointer;font-size:10px;font-family:DM Mono,monospace;padding:4px 8px;border-radius:4px;background:var(--card);border:1px solid var(--border);transition:background .15s;white-space:nowrap';
+                el.textContent = skuData ? skuData.s.split(' ')[0] : String(skuId);
+                el.title = skuData ? skuData.s : String(skuId);
+                el.onmouseover = () => el.style.background = 'var(--card-hover)';
+                el.onmouseout = () => el.style.background = 'var(--card)';
+                el.onclick = () => { cmSwitchSubTab('sku', document.querySelectorAll('#cm_mainTabs .tab-btn')[1]); setTimeout(() => cmSelectSku(skuData ? skuData.s : ''), 100); };
+                skuList.appendChild(el);
+            });
+
+            // Monthly unit price table
+            const mtbl = document.getElementById('cm_partMonthlyTable');
+
+            let mhdr = '<tr><th style="text-align:left;position:sticky;left:0;background:var(--card);z-index:2">Metrik</th>';
+            fullLabels.forEach(m => mhdr += `<th>${m}</th>`);
+            mhdr += '</tr>';
+            mtbl.querySelector('thead').innerHTML = mhdr;
+
+            let rowPrice = `<tr><td style="font-weight:600;text-align:left;position:sticky;left:0;background:var(--card);z-index:2">Birim Fiyat (€)</td>`;
+            let rowDelta = `<tr><td style="font-weight:600;text-align:left;position:sticky;left:0;background:var(--card);z-index:2">MoM Δ</td>`;
+            let rowPct = `<tr><td style="font-weight:600;text-align:left;position:sticky;left:0;background:var(--card);z-index:2">MoM %</td>`;
+
+            const paddedM = cmPadDataTo12(part.m);
+            fullLabels.forEach((m, i) => {
+                const val = paddedM[i];
+                const prev = i > 0 ? paddedM[i - 1] : null;
+                let momDelta = '—', momPct = '—', momColor = 'var(--text)';
+                if (val !== null && prev !== null && prev !== 0) {
+                    const d = val - prev;
+                    momDelta = (d > 0 ? '+' : '') + d.toFixed(4);
+                    momPct = (d > 0 ? '+' : '') + (d / prev * 100).toFixed(2) + '%';
+                    momColor = d < 0 ? 'var(--green)' : d > 0 ? 'var(--red)' : 'var(--text)';
+                }
+
+                rowPrice += `<td style="font-family:'DM Mono',monospace">${val !== null ? val.toFixed(4) : '—'}</td>`;
+                rowDelta += `<td style="color:${momColor};font-family:'DM Mono',monospace;font-size:11px">${momDelta}</td>`;
+                rowPct += `<td style="color:${momColor};font-size:11px">${momPct}</td>`;
+            });
+
+            rowPrice += '</tr>';
+            rowDelta += '</tr>';
+            rowPct += '</tr>';
+
+            mtbl.querySelector('tbody').innerHTML = rowPrice + rowDelta + rowPct;
+            mtbl.parentElement.style.overflowX = 'auto';
+        }
+
+        /* ── Category Trends Chart ─────────────────────────────── */
+        function cmRenderTrendChart() {
+            if (!cmData) return;
+            const months = cmData.months;
+
+            // Build trends dynamically from parts data based on cmGroupMode
+            let ft = {};
+            cmAllParts.forEach(p => {
+                const key = (p[cmGroupMode] || 'Belirsiz').trim() || 'Belirsiz';
+                // Sadece tabloda seçili olanları çiz!
+                if (!cmSelectedGroups.has(key)) return;
+
+                if (!ft[key]) ft[key] = months.map(() => 0);
+                p.m.forEach((val, i) => { if (val !== null) ft[key][i] += val; });
+            });
+
+            const ctx = document.getElementById('cm_trendChart').getContext('2d');
+            if (cmTrendChart) cmTrendChart.destroy();
+
+            const fullLabels = cmGetFullYearLabels(months);
+            const datasets = Object.keys(ft).map((fn, i) => ({
+                label: fn,
+                data: cmPadDataTo12(ft[fn]),
+                borderColor: PALETTE[i % PALETTE.length],
+                backgroundColor: PALETTE[i % PALETTE.length] + '22',
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 2,
+                fill: false
+            }));
+
+            cmTrendChart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: fullLabels, datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" } }, grid: { color: '#21262d' } },
+                        y: { ticks: { color: '#8b949e', font: { family: "'DM Mono'" }, callback: v => '€' + v.toFixed(0) }, grid: { color: '#21262d' } }
+                    },
+                    interaction: { mode: 'nearest', axis: 'x', intersect: false }
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>

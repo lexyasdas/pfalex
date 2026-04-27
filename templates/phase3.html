@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PFA Phase 3 — Ay &amp; Ülke Trend Analizi</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 72px 16px 80px;
+        }
+
+        .page {
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -.4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 6px;
+        }
+
+        /* purple accent */
+        .btn-purple {
+            background: linear-gradient(135deg, #7C3AED, #A78BFA);
+            border: none;
+            color: #fff;
+            font-weight: 700;
+            padding: 11px 28px;
+            border-radius: 10px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: opacity .2s;
+            font-family: inherit;
+        }
+
+        .btn-purple:hover {
+            opacity: .85;
+        }
+
+        .btn-purple:disabled {
+            opacity: .4;
+            cursor: default;
+        }
+
+        /* Step sections */
+        .step-section {
+            margin-bottom: 18px;
+            display: none;
+        }
+
+        .step-section.show {
+            display: block;
+        }
+
+        .step-label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #8B5CF6;
+            margin-bottom: 10px;
+        }
+
+        /* Status */
+        .status {
+            font-size: 12.5px;
+            margin-top: 10px;
+            min-height: 18px;
+            color: var(--sub);
+        }
+
+        .status.err {
+            color: #EF4444;
+        }
+
+        .status.ok {
+            color: #34D399;
+        }
+
+        /* Sheet selector */
+        select.sheet-select {
+            padding: 9px 13px;
+            border-radius: 9px;
+            font-size: 13px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: inherit;
+            outline: none;
+            cursor: pointer;
+            transition: border-color .2s;
+        }
+
+        select.sheet-select:focus {
+            border-color: #8B5CF6;
+        }
+
+        /* SKU tag input */
+        .sku-input-wrap {
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+            flex-wrap: wrap;
+        }
+
+        .sku-input-wrap input {
+            flex: 1;
+            min-width: 180px;
+            padding: 10px 14px;
+            border-radius: 9px;
+            font-size: 13px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: inherit;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .sku-input-wrap input:focus {
+            border-color: #8B5CF6;
+        }
+
+        /* SKU chips */
+        .sku-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .sku-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            background: rgba(139, 92, 246, .15);
+            color: #A78BFA;
+            border: 1px solid rgba(139, 92, 246, .35);
+            transition: opacity .2s;
+        }
+
+        .sku-chip.hidden {
+            opacity: .35;
+        }
+
+        .sku-chip .eye-btn,
+        .sku-chip .remove-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 0 2px;
+            line-height: 1;
+            color: inherit;
+            opacity: .7;
+            transition: opacity .15s;
+        }
+
+        .sku-chip .eye-btn:hover,
+        .sku-chip .remove-btn:hover {
+            opacity: 1;
+        }
+
+        .sku-chip .remove-btn {
+            font-size: 14px;
+        }
+
+        /* Country multi-select */
+        .country-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 4px;
+        }
+
+        .c-chip {
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--sub);
+            user-select: none;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .c-chip.selected {
+            background: #7C3AED;
+            color: #fff;
+            border-color: #7C3AED;
+        }
+
+        /* Partial = country exists in some but not all SKUs */
+        .c-chip.partial {
+            border-style: dashed;
+            opacity: .8;
+        }
+
+        .c-chip.partial.selected {
+            background: #6D28D9;
+            border-color: #A78BFA;
+            border-style: dashed;
+        }
+
+        /* SKU count badge on country chip */
+        .c-chip .sku-badge {
+            display: inline-block;
+            font-size: 9px;
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 8px;
+            margin-left: 4px;
+            background: rgba(255,255,255,.2);
+            vertical-align: middle;
+        }
+
+        .c-chip:not(.selected) .sku-badge {
+            background: rgba(139, 92, 246, .15);
+            color: #A78BFA;
+        }
+
+        .c-chip.all-chip {
+            border-style: dashed;
+        }
+
+        .c-chip.all-chip.selected {
+            background: #4C1D95;
+            border-color: #7C3AED;
+            border-style: solid;
+        }
+
+        .c-chip.common-chip {
+            border-style: dashed;
+        }
+
+        .c-chip.common-chip.selected {
+            background: #065F46;
+            border-color: #10B981;
+            border-style: solid;
+            color: #fff;
+        }
+
+        /* Metric radio pills */
+        .metric-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 4px;
+        }
+
+        .m-pill {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--sub);
+            user-select: none;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .m-pill.selected {
+            background: #8B5CF6;
+            color: #fff;
+            border-color: #8B5CF6;
+        }
+
+        /* Charts container (stacks multiple chart blocks) */
+        .charts-container {
+            display: none;
+            margin-top: 24px;
+        }
+
+        .charts-container.show {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Individual chart block */
+        .chart-block {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px;
+        }
+
+        .chart-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 4px;
+            letter-spacing: -.2px;
+        }
+
+        .chart-sub {
+            font-size: 11.5px;
+            color: var(--sub);
+            margin-bottom: 18px;
+        }
+
+        .chart-block canvas {
+            max-height: 420px;
+            width: 100%;
+        }
+
+        /* Row count badge */
+        .badge-count {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(139, 92, 246, .15);
+            color: #A78BFA;
+            border: 1px solid rgba(139, 92, 246, .3);
+        }
+
+        /* Change table */
+        .change-table-wrap {
+            display: none;
+            margin-top: 20px;
+            overflow-x: auto;
+        }
+        .change-table-wrap.show { display: block; }
+        .change-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11.5px;
+        }
+        .change-table th, .change-table td {
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .change-table th {
+            background: var(--surface);
+            font-weight: 700;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+        }
+        .change-table td.pos { color: #10B981; font-weight: 600; }
+        .change-table td.neg { color: #EF4444; font-weight: 600; }
+
+        /* Drilldown panel — breakout for full width */
+        .drilldown-wrap {
+            display: none;
+            margin-top: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px;
+            /* break out of .page max-width */
+            width: calc(100vw - 48px);
+            margin-left: calc(-50vw + 50% + 8px);
+            max-width: 1800px;
+            box-sizing: border-box;
+        }
+        .drilldown-wrap.show { display: block; }
+
+        /* G/Ö/E filter pills */
+        .drill-filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .d-pill {
+            padding: 5px 14px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--sub);
+            transition: background .15s, color .15s, border-color .15s;
+        }
+        .d-pill.selected {
+            color: #fff;
+        }
+        .d-pill.d-gercek.selected  { background: #059669; border-color: #059669; }
+        .d-pill.d-ongoru.selected  { background: #7C3AED; border-color: #7C3AED; }
+        .d-pill.d-error.selected   { background: #DC2626; border-color: #DC2626; }
+        .d-pill.d-saving.selected  { background: #10B981; border-color: #10B981; }
+
+        /* Per-SKU drilldown block */
+        .drill-sku-block {
+            margin-top: 16px;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .drill-sku-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: rgba(139, 92, 246, .08);
+            cursor: pointer;
+            user-select: none;
+        }
+        .drill-sku-header:hover {
+            background: rgba(139, 92, 246, .14);
+        }
+        .drill-sku-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #A78BFA;
+        }
+        .drill-sku-toggle {
+            font-size: 12px;
+            color: var(--sub);
+        }
+        .drill-sku-body {
+            max-height: 500px;
+            overflow: auto;
+            padding: 0;
+        }
+        .drill-sku-body.collapsed {
+            display: none;
+        }
+
+        .drill-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        .drill-table th, .drill-table td {
+            padding: 5px 8px;
+            border: 1px solid var(--border);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .drill-table th {
+            background: rgba(139, 92, 246, .12);
+            font-weight: 700;
+            font-size: 10px;
+            position: sticky;
+            top: 0;
+        }
+        .drill-table tr.row-toplam { background: rgba(139,92,246,.08); font-weight: 700; }
+        .drill-table tr.row-saving { background: rgba(16,185,129,.08); }
+        .drill-table tr.row-sad    { background: rgba(59,130,246,.08); }
+        .drill-table tr.row-case1  { background: rgba(255,153,153,.15); }
+        .drill-table tr.row-case2  { background: rgba(255,215,0,.15); }
+        .drill-table tr.row-case3  { background: rgba(255,102,102,.15); }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema değiştir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+
+    <a href="/" class="back-link">← Home</a>
+
+    <div class="page">
+
+        <div class="header">
+            <h1>Month & Country Trend Analysis</h1>
+            <p>Load Excel → Select SKU → Filter countries & metrics → Generate trend charts</p>
+        </div>
+
+        <!-- Description -->
+        <div style="background:rgba(124,58,237,.08); border:1px solid rgba(124,58,237,.25); border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:12.5px; line-height:1.7; color:var(--text-dim);">
+            <div style="font-weight:700; color:var(--text); margin-bottom:6px; font-size:13px;">📖 What This Phase Does</div>
+            Loads a <strong>Phase 2 output Excel</strong> and visualizes price trends by month and country.
+            Supports <strong>multi-SKU comparison</strong> (up to 5) with overlay charts, per-SKU visibility toggles,
+            and a full drill-down table with Actual/Forecast/Error column filters.
+            <div style="margin-top:8px; font-size:11.5px; color:var(--sub);">
+                <strong>Required:</strong> Source Excel (.xlsx) · Sheet selection · SKU code(s)<br>
+                <strong>Features:</strong> Multi-SKU overlay · Country intersection badges · Multi-metric selection · Drill-down tables
+            </div>
+        </div>
+
+        <!-- ── Adım 1: Excel ── -->
+        <div class="card" style="margin-bottom:16px;">
+            <div class="step-label">Adım 1 — Kaynak Excel</div>
+            <div class="field">
+                <label>📁 Trend Excel (GP/OP)</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <select class="sheet-select" id="excelSelect" style="flex:1;">
+                        <option value="">— Yükleniyor... —</option>
+                    </select>
+                    <button onclick="browseFile()" style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄 Seç</button>
+                </div>
+            </div>
+            <div class="field" style="margin-top:12px;">
+                <label>📁 Phase 2 Output (Drill-Down için)</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <select class="sheet-select" id="phase2Select" style="flex:1;">
+                        <option value="">— Opsiyonel —</option>
+                    </select>
+                    <button onclick="browsePhase2File()" style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄 Seç</button>
+                </div>
+            </div>
+            <div style="margin-top:14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                <button class="btn-purple" id="loadBtn" onclick="loadExcel()">📂 Yükle</button>
+                <!-- Sheet seçici (yükleme sonrası görünür) -->
+                <div id="sheetWrap" style="display:none; align-items:center; gap:8px;">
+                    <label
+                        style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--sub);">Sheet</label>
+                    <select class="sheet-select" id="sheetSelect" onchange="onSheetChange()"></select>
+                </div>
+            </div>
+            <div id="loadStatus" class="status"></div>
+        </div>
+
+        <!-- ── Adım 2: SKU ── -->
+        <div id="step2" class="step-section">
+            <div class="card" style="margin-bottom:16px;">
+                <div class="step-label">Adım 2 — SKU <span style="font-weight:400; letter-spacing:0; text-transform:none; font-size:11px; color:var(--sub);">(maks 5, Enter ile ekle)</span></div>
+                <div class="sku-input-wrap">
+                    <input type="text" id="skuInput" placeholder="SKU girin ve Enter'a basın..."
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();addSku();}" />
+                    <button class="btn-purple" id="skuBtn" onclick="searchAllSkus()">🔍 Ara</button>
+                </div>
+                <div class="sku-chips" id="skuChips"></div>
+                <div id="skuStatus" class="status"></div>
+            </div>
+        </div>
+
+        <!-- ── Adım 3: Ülke & Metrik ── -->
+        <div id="step3" class="step-section">
+            <div class="card" style="margin-bottom:16px;">
+                <div class="step-label">Adım 3 — Ülke Seçimi</div>
+                <div class="country-grid" id="countryGrid"></div>
+            </div>
+
+            <div class="card" style="margin-bottom:16px;">
+                <div class="step-label">Adım 4 — Y Ekseni Metriği</div>
+                <div class="metric-row" id="metricRow"></div>
+            </div>
+
+            <div style="text-align:center; margin-top:4px;">
+                <button class="btn-purple" id="chartBtn" onclick="buildChart()">📈 Grafik Oluştur</button>
+                <div id="chartStatus" class="status" style="margin-top:8px;"></div>
+            </div>
+        </div>
+
+        <!-- ── Charts Container (multiple charts stacked) ── -->
+        <div id="chartsContainer" class="charts-container"></div>
+
+        <!-- Sebebini Analiz Et -->
+        <div id="drillBtnWrap" style="display:none; margin-top:20px; text-align:center;">
+            <button class="btn-purple" id="drillBtn" onclick="startDrilldown()">
+                🔍 Sebebini Analiz Et
+            </button>
+        </div>
+
+        <!-- ── Drilldown Panel ── -->
+        <div id="drilldownWrap" class="drilldown-wrap">
+            <div class="step-label">Phase 2 Drill-Down</div>
+            <div id="drillFileInfo" style="font-size:11px; color:var(--sub); margin-bottom:8px;"></div>
+
+            <div style="margin-top:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+                <div class="drill-filter-row">
+                    <div class="d-pill d-gercek selected" onclick="toggleDrillCol('gercek')">Gerçek (G.)</div>
+                    <div class="d-pill d-ongoru selected" onclick="toggleDrillCol('ongoru')">Öngörü (Ö.)</div>
+                    <div class="d-pill d-error selected" onclick="toggleDrillCol('error')">Error (E.)</div>
+                    <div class="d-pill d-saving selected" onclick="toggleDrillCol('saving_mip')" style="background:#10B981; border-color:#10B981; color:#fff;">Saving (MIP)</div>
+                </div>
+            </div>
+
+            <div id="drillStatus" class="status" style="margin-top:8px;"></div>
+            <div id="drillTablesContainer"></div>
+        </div>
+
+        <!-- Debug Console -->
+        <details style="margin-top:20px;">
+            <summary style="font-size:11px; font-weight:700; color:var(--sub); cursor:pointer; text-transform:uppercase; letter-spacing:1px;">💻 Debug Console</summary>
+            <div id="debugConsole" style="margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; max-height:300px; overflow-y:auto; font-size:11px; font-family:'JetBrains Mono','Courier New',monospace; line-height:1.7; color:var(--text-dim);">Console ready.</div>
+        </details>
+
+    </div><!-- /page -->
+
+    <script>
+        // ── Init: dosya listesini yükle ──────────────────────────────────
+        window.addEventListener('load', async () => {
+            try {
+                const res = await fetch('/api/files');
+                const data = await res.json();
+                const files = data.files || [];
+                // Trend Excel dropdown
+                const sel = document.getElementById('excelSelect');
+                sel.innerHTML = '<option value="">— Excel dosyası seçin —</option>';
+                // Phase 2 dropdown
+                const p2sel = document.getElementById('phase2Select');
+                p2sel.innerHTML = '<option value="">— Opsiyonel —</option>';
+                files.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    sel.appendChild(opt);
+                    // Phase 2 dosyalarını da ekle
+                    const opt2 = document.createElement('option');
+                    opt2.value = f; opt2.textContent = f;
+                    p2sel.appendChild(opt2);
+                });
+            } catch (e) {
+                setStatus('loadStatus', 'ERROR: Failed to load file list: ' + e, 'err');
+            }
+        });
+
+        // ── Dosya Seçici (native) ───────────────────────────────────────
+        async function browseFile() {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+
+                const sel = document.getElementById('excelSelect');
+                const opt = document.createElement('option');
+                opt.value = data.path;
+                opt.textContent = '[+] ' + data.filename;
+                sel.appendChild(opt);
+                sel.value = data.path;
+            } catch (e) {
+                setStatus('loadStatus', 'ERROR: ' + e, 'err');
+            }
+        }
+
+        async function browsePhase2File() {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+
+                const sel = document.getElementById('phase2Select');
+                const opt = document.createElement('option');
+                opt.value = data.path;
+                opt.textContent = '[+] ' + data.filename;
+                sel.appendChild(opt);
+                sel.value = data.path;
+            } catch (e) {
+                setStatus('loadStatus', 'ERROR: ' + e, 'err');
+            }
+        }
+
+        // ── Colorblind-friendly palette (Wong & Tol) ─────────────────────
+        // Kırmızı/yeşil çakışması yok. Renk + şekil çift kodlama.
+        const PALETTE = [
+            '#0077BB',  // mavi
+            '#EE7733',  // turuncu
+            '#AA3377',  // mor
+            '#CCBB44',  // sarı-yeşil
+            '#33BBEE',  // cyan
+            '#BB5566',  // gül
+            '#004488',  // koyu mavi
+            '#DDAA33',  // amber
+            '#332288',  // indigo
+            '#88CCEE',  // açık mavi
+            '#44BB99',  // teal
+            '#EE3377',  // magenta
+            '#999933',  // zeytin
+            '#6699CC',  // çelik mavi
+            '#117733',  // koyu teal
+            '#AA4499',  // mor-pembe
+            '#44AA99',  // jadite
+            '#DDDDDD',  // gri
+            '#994455',  // koyu gül
+            '#661100',  // kahve
+        ];
+
+        // Şekil çeşitleri (renk körlüğünde şekille de ayrım)
+        const POINT_STYLES = [
+            'circle', 'triangle', 'rect', 'star', 'cross',
+            'crossRot', 'rectRot', 'rectRounded',
+            'circle', 'triangle', 'rect', 'star',
+        ];
+
+        const MAX_SKUS = 5;
+
+        let state = {
+            excelPath: "",
+            sheetName: "",
+            skus: [],           // [{name: "SKU1", visible: true}, ...]
+            countries: [],      // union of all SKU countries
+            selCountries: [],
+            metrics: [],        // [{col, label}]
+            selMetrics: [],
+            chartDataCache: {}, // { "SKU1": { "Y": apiResponse, ... }, ... }
+        };
+
+        let chartInstances = [];
+        const MONTH_NAMES = {
+            1: "Oca", 2: "Şub", 3: "Mar", 4: "Nis", 5: "May", 6: "Haz",
+            7: "Tem", 8: "Ağu", 9: "Eyl", 10: "Eki", 11: "Kas", 12: "Ara"
+        };
+
+        // ── Adım 1: Excel yükle ──────────────────────────────────────────
+        async function loadExcel() {
+            const path = document.getElementById('excelSelect').value;
+            if (!path) { setStatus('loadStatus', 'Excel dosyası seçin.', 'err'); return; }
+            state.excelPath = path;
+            setStatus('loadStatus', 'Loading...', '');
+            document.getElementById('loadBtn').disabled = true;
+
+            try {
+                const phase2Path = document.getElementById('phase2Select').value;
+                const res = await fetch('/api/phase3/load', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ excel_path: path, phase2_path: phase2Path })
+                });
+                const data = await res.json();
+                if (!res.ok) { setStatus('loadStatus', 'ERROR: ' + data.error, 'err'); return; }
+
+                // Sheet seçici doldur
+                const sel = document.getElementById('sheetSelect');
+                sel.innerHTML = '';
+                data.sheets.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = opt.textContent = s;
+                    sel.appendChild(opt);
+                });
+                state.sheetName = data.sheets[0] || '';
+                document.getElementById('sheetWrap').style.display = 'flex';
+                setStatus('loadStatus', `OK: ${data.sheets.length} sheet, ${data.total_rows.toLocaleString('tr-TR')} rows`, 'ok');
+                document.getElementById('step2').classList.add('show');
+
+            } catch (e) { setStatus('loadStatus', 'ERROR: ' + e, 'err'); }
+            finally { document.getElementById('loadBtn').disabled = false; }
+        }
+
+        function onSheetChange() {
+            state.sheetName = document.getElementById('sheetSelect').value;
+            // SKU sıfırla
+            state.skus = [];
+            state.chartDataCache = {};
+            renderSkuChips();
+            document.getElementById('skuInput').value = '';
+            document.getElementById('skuStatus').textContent = '';
+            document.getElementById('step3').classList.remove('show');
+            document.getElementById('chartsContainer').classList.remove('show');
+            document.getElementById('drillBtnWrap').style.display = 'none';
+        }
+
+        // ── Adım 2: SKU chip yönetimi ────────────────────────────────────
+        function addSku() {
+            const input = document.getElementById('skuInput');
+            const sku = input.value.trim().toUpperCase();
+            if (!sku) return;
+
+            // Duplicate kontrolü
+            if (state.skus.some(s => s.name === sku)) {
+                setStatus('skuStatus', `"${sku}" zaten eklendi.`, 'err');
+                input.value = '';
+                return;
+            }
+
+            // Max kontrol
+            if (state.skus.length >= MAX_SKUS) {
+                setStatus('skuStatus', `Maksimum ${MAX_SKUS} SKU eklenebilir.`, 'err');
+                return;
+            }
+
+            state.skus.push({ name: sku, visible: true });
+            input.value = '';
+            setStatus('skuStatus', '', '');
+            renderSkuChips();
+        }
+
+        function removeSku(skuName) {
+            state.skus = state.skus.filter(s => s.name !== skuName);
+            delete state.chartDataCache[skuName];
+            delete drillDataMap[skuName];
+            renderSkuChips();
+            // Grafikleri güncelle
+            if (Object.keys(state.chartDataCache).length > 0) {
+                rebuildChartsFromCache();
+            } else {
+                // Hiç cache kalmadı — grafikleri gizle
+                chartInstances.forEach(ci => ci.destroy());
+                chartInstances = [];
+                const container = document.getElementById('chartsContainer');
+                container.innerHTML = '';
+                container.classList.remove('show');
+            }
+            // Drilldown tablolarını güncelle
+            if (Object.keys(drillDataMap).length > 0) {
+                renderAllDrillTables();
+            }
+        }
+
+        function toggleSkuVisibility(skuName) {
+            const s = state.skus.find(s => s.name === skuName);
+            if (s) s.visible = !s.visible;
+            renderSkuChips();
+            // Grafikleri cache'den güncelle (API çağrısı yok)
+            if (Object.keys(state.chartDataCache).length > 0) {
+                rebuildChartsFromCache();
+            }
+            // Drilldown tablolarını da güncelle
+            if (Object.keys(drillDataMap).length > 0) {
+                renderAllDrillTables();
+            }
+        }
+
+        function renderSkuChips() {
+            const container = document.getElementById('skuChips');
+            container.innerHTML = '';
+            state.skus.forEach(s => {
+                const chip = document.createElement('div');
+                chip.className = 'sku-chip' + (s.visible ? '' : ' hidden');
+
+                const label = document.createElement('span');
+                label.textContent = s.name;
+                chip.appendChild(label);
+
+                const eyeBtn = document.createElement('button');
+                eyeBtn.className = 'eye-btn';
+                eyeBtn.title = s.visible ? 'Gizle' : 'Göster';
+                eyeBtn.textContent = s.visible ? '👁' : '👁‍🗨';
+                eyeBtn.onclick = (e) => { e.stopPropagation(); toggleSkuVisibility(s.name); };
+                chip.appendChild(eyeBtn);
+
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'remove-btn';
+                removeBtn.title = 'Kaldır';
+                removeBtn.textContent = '✕';
+                removeBtn.onclick = (e) => { e.stopPropagation(); removeSku(s.name); };
+                chip.appendChild(removeBtn);
+
+                container.appendChild(chip);
+            });
+        }
+
+        // ── Adım 2: Tüm SKU'ları ara ─────────────────────────────────────
+        async function searchAllSkus() {
+            if (state.skus.length === 0) {
+                setStatus('skuStatus', 'En az bir SKU ekleyin.', 'err');
+                return;
+            }
+
+            setStatus('skuStatus', 'Searching...', '');
+            document.getElementById('skuBtn').disabled = true;
+            document.getElementById('step3').classList.remove('show');
+            document.getElementById('chartsContainer').classList.remove('show');
+            document.getElementById('drillBtnWrap').style.display = 'none';
+
+            try {
+                let allCountries = new Set();
+                let totalRows = 0;
+                let metricsSet = false;
+                const notFound = [];
+                state.countrySkuMap = {};  // her arama başında sıfırla
+
+                for (const s of state.skus) {
+                    const res = await fetch('/api/phase3/sku_meta', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            excel_path: state.excelPath,
+                            sheet_name: state.sheetName,
+                            sku: s.name
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.countries || data.countries.length === 0) {
+                        notFound.push(s.name);
+                        continue;
+                    }
+
+                    data.countries.forEach(c => allCountries.add(c));
+                    totalRows += data.row_count;
+
+                    // Her ülkenin hangi SKU'lara ait olduğunu takip et
+                    data.countries.forEach(c => {
+                        if (!state.countrySkuMap[c]) state.countrySkuMap[c] = [];
+                        state.countrySkuMap[c].push(s.name);
+                    });
+
+                    // Metrikler config'den gelir, tüm SKU'lar için aynı
+                    if (!metricsSet) {
+                        state.metrics = data.metrics;
+                        state.selMetrics = data.metrics.length ? [data.metrics[0].col] : [];
+                        metricsSet = true;
+                    }
+                }
+
+                // Bulunamayan SKU'ları kaldır
+                if (notFound.length > 0) {
+                    state.skus = state.skus.filter(s => !notFound.includes(s.name));
+                    renderSkuChips();
+                }
+
+                if (state.skus.length === 0) {
+                    setStatus('skuStatus', `Hiçbir SKU bulunamadı: ${notFound.join(', ')}`, 'err');
+                    return;
+                }
+
+                state.countries = [...allCountries].sort();
+                state.selCountries = [...state.countries];
+
+                let statusMsg = `OK: ${totalRows.toLocaleString('tr-TR')} rows -- ${state.countries.length} countries -- ${state.skus.length} SKU`;
+                if (notFound.length > 0) {
+                    statusMsg += ` (bulunamadı: ${notFound.join(', ')})`;
+                }
+                setStatus('skuStatus', statusMsg, 'ok');
+                buildCountryGrid(state.countries);
+                buildMetricRow(state.metrics);
+                document.getElementById('step3').classList.add('show');
+
+            } catch (e) { setStatus('skuStatus', 'ERROR: ' + e, 'err'); }
+            finally { document.getElementById('skuBtn').disabled = false; }
+        }
+
+        // ── Ülke grid ────────────────────────────────────────────────────
+        function buildCountryGrid(countries) {
+            const grid = document.getElementById('countryGrid');
+            grid.innerHTML = '';
+
+            const totalSkus = state.skus.length;
+            const multiSku = totalSkus > 1;
+
+            // "Tümü" chip
+            const allChip = document.createElement('div');
+            allChip.className = 'c-chip all-chip selected';
+            allChip.textContent = 'All';
+            allChip.onclick = () => {
+                state.selCountries = [...state.countries];
+                refreshCountryGrid();
+            };
+            allChip.id = 'allChip';
+            grid.appendChild(allChip);
+
+            // "Sadece Ortak" chip (sadece çoklu SKU'da göster)
+            if (multiSku) {
+                const commonCountries = countries.filter(c => {
+                    const skus = (state.countrySkuMap || {})[c] || [];
+                    return skus.length >= totalSkus;
+                });
+
+                if (commonCountries.length > 0 && commonCountries.length < countries.length) {
+                    const commonChip = document.createElement('div');
+                    commonChip.className = 'c-chip common-chip';
+                    commonChip.textContent = `∩ Sadece Ortak (${commonCountries.length})`;
+                    commonChip.id = 'commonChip';
+                    commonChip.onclick = () => {
+                        state.selCountries = [...commonCountries];
+                        refreshCountryGrid();
+                    };
+                    grid.appendChild(commonChip);
+                }
+            }
+
+            countries.forEach(c => {
+                const chip = document.createElement('div');
+                const skusForCountry = (state.countrySkuMap || {})[c] || [];
+                const isCommon = skusForCountry.length >= totalSkus;
+                chip.className = 'c-chip selected' + (multiSku && !isCommon ? ' partial' : '');
+                chip.dataset.country = c;
+                chip.dataset.isPartial = multiSku && !isCommon ? '1' : '';
+
+                // Ülke adı
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = c;
+                chip.appendChild(nameSpan);
+
+                // SKU sayısı badge (sadece çoklu SKU'da)
+                if (multiSku) {
+                    const badge = document.createElement('span');
+                    badge.className = 'sku-badge';
+                    badge.textContent = `${skusForCountry.length}/${totalSkus}`;
+                    badge.title = `SKU: ${skusForCountry.join(', ')}`;
+                    chip.appendChild(badge);
+                }
+
+                chip.onclick = () => {
+                    const idx = state.selCountries.indexOf(c);
+                    if (idx >= 0) state.selCountries.splice(idx, 1);
+                    else state.selCountries.push(c);
+                    refreshCountryGrid();
+                };
+                grid.appendChild(chip);
+            });
+        }
+
+        function refreshCountryGrid() {
+            const allSelected = state.selCountries.length === state.countries.length;
+            document.getElementById('allChip').className =
+                'c-chip all-chip' + (allSelected ? ' selected' : '');
+
+            // Ortak chip güncelle
+            const commonChip = document.getElementById('commonChip');
+            if (commonChip) {
+                const totalSkus = state.skus.length;
+                const commonCountries = state.countries.filter(c => {
+                    const skus = (state.countrySkuMap || {})[c] || [];
+                    return skus.length >= totalSkus;
+                });
+                const allCommonSelected = commonCountries.every(c => state.selCountries.includes(c));
+                const onlyCommonSelected = state.selCountries.length === commonCountries.length && allCommonSelected;
+                commonChip.className = 'c-chip common-chip' + (onlyCommonSelected ? ' selected' : '');
+            }
+
+            document.querySelectorAll('.c-chip[data-country]').forEach(ch => {
+                const sel = state.selCountries.includes(ch.dataset.country);
+                const partial = ch.dataset.isPartial === '1';
+                ch.className = 'c-chip' + (sel ? ' selected' : '') + (partial ? ' partial' : '');
+            });
+        }
+
+        // ── Metrik row ────────────────────────────────────────────────────
+        function buildMetricRow(metrics) {
+            const row = document.getElementById('metricRow');
+            row.innerHTML = '';
+            metrics.forEach((m, i) => {
+                const pill = document.createElement('div');
+                pill.className = 'm-pill' + (i === 0 ? ' selected' : '');
+                pill.textContent = `${m.col} — ${m.label}`;
+                pill.dataset.col = m.col;
+                pill.onclick = () => {
+                    const idx = state.selMetrics.indexOf(m.col);
+                    if (idx >= 0) {
+                        state.selMetrics.splice(idx, 1);
+                    } else {
+                        state.selMetrics.push(m.col);
+                    }
+                    document.querySelectorAll('.m-pill').forEach(p =>
+                        p.className = 'm-pill' + (state.selMetrics.includes(p.dataset.col) ? ' selected' : ''));
+                };
+                row.appendChild(pill);
+            });
+        }
+
+        // ── Grafik ───────────────────────────────────────────────────────
+        async function buildChart() {
+            const visibleSkus = state.skus.filter(s => s.visible);
+            if (visibleSkus.length === 0) {
+                setStatus('chartStatus', 'En az bir görünür SKU gerekli.', 'err');
+                return;
+            }
+            if (state.selMetrics.length === 0) {
+                setStatus('chartStatus', 'En az bir metrik seçin.', 'err');
+                return;
+            }
+            setStatus('chartStatus', 'Generating charts...', '');
+            document.getElementById('chartBtn').disabled = true;
+
+            // Cache'i temizle (yeniden fetch)
+            state.chartDataCache = {};
+
+            try {
+                // Her SKU × her metrik için veri çek ve cache'le
+                for (const s of state.skus) {
+                    state.chartDataCache[s.name] = {};
+                    for (const metricCol of state.selMetrics) {
+                        const res = await fetch('/api/phase3/chart_data', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                excel_path: state.excelPath,
+                                sheet_name: state.sheetName,
+                                sku: s.name,
+                                countries: state.selCountries,
+                                metric_col: metricCol,
+                            })
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.labels && data.labels.length > 0) {
+                            state.chartDataCache[s.name][metricCol] = data;
+                        }
+                    }
+                }
+
+                rebuildChartsFromCache();
+                setStatus('chartStatus', '', '');
+
+            } catch (e) { setStatus('chartStatus', 'ERROR: ' + e, 'err'); }
+            finally { document.getElementById('chartBtn').disabled = false; }
+        }
+
+        function rebuildChartsFromCache() {
+            // Önceki grafikleri temizle
+            chartInstances.forEach(ci => ci.destroy());
+            chartInstances = [];
+            const container = document.getElementById('chartsContainer');
+            container.innerHTML = '';
+
+            const visibleSkus = state.skus.filter(s => s.visible);
+            const multiSku = state.skus.length > 1;
+
+            // Tüm SKU'lar gizliyse bilgi mesajı göster
+            if (visibleSkus.length === 0) {
+                container.innerHTML = '<div style="text-align:center; padding:32px; color:var(--sub); font-size:13px;">👁 Grafik görmek için en az bir SKU\'yu görünür yapın</div>';
+                container.classList.add('show');
+                return;
+            }
+
+            for (const metricCol of state.selMetrics) {
+                // Her metrik için tüm görünür SKU'ların dataset'lerini birleştir
+                const mergedDatasets = [];
+                let metricLabel = metricCol;
+
+                for (const s of visibleSkus) {
+                    const data = (state.chartDataCache[s.name] || {})[metricCol];
+                    if (!data) continue;
+
+                    metricLabel = data.metric_label;
+                    data.datasets.forEach(ds => {
+                        mergedDatasets.push({
+                            country: multiSku ? `${s.name} — ${ds.country}` : ds.country,
+                            data: ds.data,
+                        });
+                    });
+                }
+
+                if (mergedDatasets.length === 0) continue;
+
+                const mergedData = {
+                    labels: [1,2,3,4,5,6,7,8,9,10,11,12],
+                    datasets: mergedDatasets,
+                    metric_label: metricLabel,
+                };
+
+                renderSingleChart(container, mergedData, multiSku);
+            }
+
+            if (container.children.length > 0) {
+                container.classList.add('show');
+                document.getElementById('drillBtnWrap').style.display = 'block';
+                container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function renderSingleChart(container, data, multiSku) {
+            const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+            const labels = ALL_MONTHS.map(m => `${MONTH_NAMES[m]} (${m})`);
+
+            // Grafik bloğu oluştur
+            const block = document.createElement('div');
+            block.className = 'chart-block';
+
+            const title = document.createElement('div');
+            title.className = 'chart-title';
+            const skuNames = state.skus.filter(s => s.visible).map(s => s.name).join(' / ');
+            title.textContent = `${skuNames} — ${data.metric_label}`;
+            block.appendChild(title);
+
+            const sub = document.createElement('div');
+            sub.className = 'chart-sub';
+            const lineCount = data.datasets.length;
+            sub.textContent = `${lineCount} seri · X: Oca–Ara (data olmayan aylar boş)`;
+            block.appendChild(sub);
+
+            const canvas = document.createElement('canvas');
+            block.appendChild(canvas);
+
+            // Değişim tablosu konteyneri
+            const changeWrap = document.createElement('div');
+            changeWrap.style.marginTop = '16px';
+            changeWrap.style.overflowX = 'auto';
+            block.appendChild(changeWrap);
+
+            container.appendChild(block);
+
+            // Dataset'ler
+            const datasets = data.datasets.map((ds, i) => {
+                const color = PALETTE[i % PALETTE.length];
+                const pointStyle = POINT_STYLES[i % POINT_STYLES.length];
+                return {
+                    label: ds.country,
+                    data: ALL_MONTHS.map(m => {
+                        const v = ds.data[String(m)];
+                        return (v === null || v === undefined) ? null : v;
+                    }),
+                    borderColor: color,
+                    backgroundColor: color + '33',
+                    pointBackgroundColor: color,
+                    pointStyle: pointStyle,
+                    pointRadius: 6,
+                    pointHoverRadius: 8,
+                    borderWidth: 2.5,
+                    spanGaps: false,
+                    tension: 0.3,
+                };
+            });
+
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const gridColor = isDark ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)';
+            const tickColor = isDark ? '#888' : '#666';
+
+            const ctx = canvas.getContext('2d');
+            const ci = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            labels: { color: tickColor, font: { size: 12 }, usePointStyle: true }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: ctx => {
+                                    const val = ctx.parsed.y;
+                                    if (val === null) return `${ctx.dataset.label}: —`;
+                                    const formatted = val.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                    const idx = ctx.dataIndex;
+                                    let pctStr = '';
+                                    if (idx > 0) {
+                                        const prev = ctx.dataset.data[idx - 1];
+                                        if (prev !== null && prev !== 0) {
+                                            const pct = ((val - prev) / Math.abs(prev) * 100).toFixed(1);
+                                            pctStr = pct >= 0 ? ` (▲${pct}%)` : ` (▼${pct}%)`;
+                                        }
+                                    }
+                                    return `${ctx.dataset.label}: ${formatted}${pctStr}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: { color: tickColor, font: { size: 11 } },
+                            grid: { color: gridColor },
+                        },
+                        y: {
+                            ticks: {
+                                color: tickColor, font: { size: 11 },
+                                callback: v => v.toLocaleString('tr-TR', { maximumFractionDigits: 2 })
+                            },
+                            grid: { color: gridColor },
+                        }
+                    }
+                }
+            });
+            chartInstances.push(ci);
+
+            // Aylık değişim tablosu
+            buildChangeTable(data, ALL_MONTHS, changeWrap);
+        }
+
+
+        // ── Aylık Değişim Tablosu ─────────────────────────────────────────
+        function buildChangeTable(data, months, container) {
+            let html = '<div style="font-size:13px; font-weight:700; margin-bottom:10px; color:var(--text);">Monthly Change Rates (%)</div>';
+            html += '<table class="change-table"><thead><tr><th>Ülke</th>';
+            for (let i = 1; i < months.length; i++) {
+                html += `<th>${MONTH_NAMES[months[i-1]]}→${MONTH_NAMES[months[i]]}</th>`;
+            }
+            html += '</tr></thead><tbody>';
+
+            data.datasets.forEach(ds => {
+                html += `<tr><td style="font-weight:600; text-align:left;">${ds.country}</td>`;
+                for (let i = 1; i < months.length; i++) {
+                    const prev = ds.data[String(months[i-1])];
+                    const curr = ds.data[String(months[i])];
+                    if (prev != null && curr != null && prev !== 0) {
+                        const pct = ((curr - prev) / Math.abs(prev) * 100).toFixed(1);
+                        const cls = pct >= 0 ? 'pos' : 'neg';
+                        const arrow = pct >= 0 ? '▲' : '▼';
+                        html += `<td class="${cls}">${arrow}${pct}%</td>`;
+                    } else {
+                        html += '<td>—</td>';
+                    }
+                }
+                html += '</tr>';
+            });
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // ── Drilldown ──────────────────────────────────────────────────────
+        let drillDataMap = {};
+        let drillFilePath = '';
+        let drillColFilter = { gercek: true, ongoru: true, error: true, saving_mip: true };
+
+        const COL_LABELS = {
+            gercek: 'Gerçek (G.)',
+            ongoru: 'Öngörü (Ö.)',
+            error: 'Error (E.)',
+            saving_mip: 'Saving (MIP)'
+        };
+
+        function toggleDrillCol(col) {
+            drillColFilter[col] = !drillColFilter[col];
+            const pillClass = col === 'saving_mip' ? 'd-saving' : `d-${col}`;
+            const pill = document.querySelector(`.d-pill.${pillClass}`);
+            if (pill) {
+                pill.classList.toggle('selected', drillColFilter[col]);
+            }
+            renderAllDrillTables();
+        }
+
+        function startDrilldown() {
+            const p2path = document.getElementById('phase2Select').value;
+            if (!p2path) {
+                setStatus('drillStatus', 'Adım 1\'den Phase 2 dosyası seçin.', 'err');
+                document.getElementById('drilldownWrap').classList.add('show');
+                document.getElementById('drilldownWrap').scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+            drillFilePath = p2path;
+            document.getElementById('drillFileInfo').textContent = '📄 ' + p2path.split('/').pop();
+            document.getElementById('drilldownWrap').classList.add('show');
+            loadDrilldown();
+            document.getElementById('drilldownWrap').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function browseDrillFile() { browsePhase2File(); }
+
+        async function loadDrilldown() {
+            const visibleSkus = state.skus.filter(s => s.visible);
+            if (!drillFilePath || visibleSkus.length === 0) return;
+
+            setStatus('drillStatus', 'Loading Phase 2 data...', '');
+            drillDataMap = {};
+            const notFound = [];
+
+            try {
+                for (const s of visibleSkus) {
+                    const res = await fetch('/api/phase3/drilldown', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ phase2_path: drillFilePath, sku: s.name })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.details) {
+                        drillDataMap[s.name] = data;
+                    } else {
+                        notFound.push(s.name);
+                    }
+                }
+
+                const totalRows = Object.values(drillDataMap).reduce((sum, d) => sum + d.details.length, 0);
+                let msg = `OK: ${totalRows} rows loaded (${Object.keys(drillDataMap).length} SKU)`;
+                if (notFound.length > 0) msg += ` — bulunamadı: ${notFound.join(', ')}`;
+                setStatus('drillStatus', msg, 'ok');
+                renderAllDrillTables();
+            } catch (e) { setStatus('drillStatus', 'ERROR: ' + e, 'err'); }
+        }
+
+        function renderAllDrillTables() {
+            const container = document.getElementById('drillTablesContainer');
+            container.innerHTML = '';
+
+            const skuNames = Object.keys(drillDataMap);
+            const multiSku = skuNames.length > 1;
+
+            skuNames.forEach((skuName, idx) => {
+                const data = drillDataMap[skuName];
+                if (!data) return;
+
+                const block = document.createElement('div');
+                block.className = 'drill-sku-block';
+
+                if (multiSku) {
+                    const header = document.createElement('div');
+                    header.className = 'drill-sku-header';
+                    const titleEl = document.createElement('span');
+                    titleEl.className = 'drill-sku-title';
+                    titleEl.textContent = `📦 ${skuName} — ${data.details.length} satır`;
+                    header.appendChild(titleEl);
+                    const toggle = document.createElement('span');
+                    toggle.className = 'drill-sku-toggle';
+                    toggle.textContent = '▼';
+                    header.appendChild(toggle);
+                    header.onclick = () => {
+                        body.classList.toggle('collapsed');
+                        toggle.textContent = body.classList.contains('collapsed') ? '▶' : '▼';
+                    };
+                    block.appendChild(header);
+                }
+
+                const body = document.createElement('div');
+                body.className = 'drill-sku-body';
+                body.innerHTML = buildDrillTableHTML(data);
+                block.appendChild(body);
+
+                container.appendChild(block);
+            });
+        }
+
+        function buildDrillTableHTML(data) {
+            const months = [1,2,3,4,5,6,7,8,9,10,11,12];
+            const monthLabels = data.months || months.map(m => MONTH_NAMES[m]);
+
+            const showG = drillColFilter.gercek;
+            const showO = drillColFilter.ongoru;
+            const showE = drillColFilter.error;
+            const showS = drillColFilter.saving_mip;
+
+            // Header
+            let html = '<table class="drill-table"><thead><tr>';
+            html += '<th>SC</th><th>PID</th><th>SSD</th><th>Case</th>';
+            if (showG) months.forEach((m, i) => html += `<th style="color:#059669;">G.${monthLabels[i] || MONTH_NAMES[m]}</th>`);
+            if (showO) months.forEach((m, i) => html += `<th style="color:#7C3AED;">Ö.${monthLabels[i] || MONTH_NAMES[m]}</th>`);
+            if (showE) months.forEach((m, i) => html += `<th style="color:#DC2626;">E.${monthLabels[i] || MONTH_NAMES[m]}</th>`);
+            if (showS) months.forEach((m, i) => html += `<th style="color:#10B981;">S.${monthLabels[i] || MONTH_NAMES[m]}</th>`);
+            html += '</tr></thead><tbody>';
+
+            const s = data.summary;
+
+            // TOPLAM row
+            html += '<tr class="row-toplam"><td colspan="2">TOPLAM</td><td></td><td></td>';
+            if (showG) months.forEach(m => html += `<td>${fmtVal(s.gercek[m])}</td>`);
+            if (showO) months.forEach(m => html += `<td>${fmtVal(s.ongoru[m])}</td>`);
+            if (showE) months.forEach(m => html += `<td>${fmtVal(s.error[m])}</td>`);
+            if (showS) months.forEach(() => html += '<td></td>');
+            html += '</tr>';
+
+            // SAVING row
+            html += '<tr class="row-saving"><td colspan="2">SAVING</td><td></td><td></td>';
+            if (showG) months.forEach(() => html += '<td></td>');
+            if (showO) months.forEach(m => html += `<td>${fmtVal(s.saving[m])}</td>`);
+            if (showE) months.forEach(() => html += '<td></td>');
+            if (showS) months.forEach(() => html += '<td></td>');
+            html += '</tr>';
+
+            // IMPL.SAD row
+            if (s.impl_sad && Object.keys(s.impl_sad).length > 0) {
+                html += '<tr class="row-sad"><td colspan="2">IMPL.SAD</td><td></td><td></td>';
+                if (showG) months.forEach(() => html += '<td></td>');
+                if (showO) months.forEach(m => html += `<td>${fmtVal(s.impl_sad[m])}</td>`);
+                if (showE) months.forEach(() => html += '<td></td>');
+                if (showS) months.forEach(() => html += '<td></td>');
+                html += '</tr>';
+            }
+
+            // SAD% row
+            html += '<tr class="row-sad"><td colspan="2">SAD%</td><td></td><td></td>';
+            if (showG) months.forEach(() => html += '<td></td>');
+            if (showO) months.forEach(m => html += `<td>${s.sad[m] != null ? '%' + s.sad[m] : ''}</td>`);
+            if (showE) months.forEach(() => html += '<td></td>');
+            if (showS) months.forEach(() => html += '<td></td>');
+            html += '</tr>';
+
+            // Detail rows
+            data.details.forEach(r => {
+                const caseCls = r.case === 1 ? 'row-case1' : r.case === 2 ? 'row-case2' : r.case === 3 ? 'row-case3' : '';
+                const caseLabel = r.case_label || (r.case === 1 ? 'Ertelendi' : r.case === 2 ? 'Yeni Eklendi' : r.case === 3 ? 'Silindi' : 'Normal');
+                html += `<tr class="${caseCls}">`;
+                html += `<td>${r.sc}</td><td>${r.pid}</td><td>${r.ssd}</td><td>${caseLabel}</td>`;
+                if (showG) months.forEach(m => html += `<td>${fmtVal(r.gercek[m])}</td>`);
+                if (showO) months.forEach(m => html += `<td>${fmtVal(r.ongoru[m])}</td>`);
+                if (showE) months.forEach(m => html += `<td>${fmtVal(r.error[m])}</td>`);
+                if (showS) months.forEach(m => html += `<td>${fmtVal(r.saving_mip ? r.saving_mip[m] : null)}</td>`);
+                html += '</tr>';
+            });
+
+            html += '</tbody></table>';
+            return html;
+        }
+
+        function fmtVal(v) {
+            if (v === null || v === undefined || v === '-' || v === '') return '—';
+            if (typeof v === 'number') return v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+            return v;
+        }
+
+        // ── Yardımcılar ──────────────────────────────────────────────────
+        function setStatus(id, msg, cls) {
+            const el = document.getElementById(id);
+            el.textContent = msg;
+            el.className = 'status' + (cls ? ' ' + cls : '');
+        }
+
+        // ── Debug Console Interceptor ─────────────────────────────────
+        (function() {
+            const box = document.getElementById('debugConsole');
+            if (!box) return;
+            function addLine(msg, color) {
+                const line = document.createElement('div');
+                line.style.color = color || 'var(--text-dim)';
+                line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+                box.appendChild(line);
+                box.scrollTop = box.scrollHeight;
+            }
+            const origFetch = window.fetch;
+            window.fetch = async function(...args) {
+                const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '?';
+                const method = args[1]?.method || 'GET';
+                addLine(`>> ${method} ${url}`, '#60A5FA');
+                try {
+                    const res = await origFetch.apply(this, args);
+                    const status = res.status;
+                    const color = status >= 400 ? '#EF4444' : '#34D399';
+                    addLine(`<< ${status} ${url}`, color);
+                    return res;
+                } catch(e) {
+                    addLine(`FETCH ERROR: ${e.message}`, '#EF4444');
+                    throw e;
+                }
+            };
+            const origErr = console.error;
+            console.error = function(...args) {
+                addLine('ERR: ' + args.map(String).join(' '), '#EF4444');
+                origErr.apply(console, args);
+            };
+            const origWarn = console.warn;
+            console.warn = function(...args) {
+                addLine('WARN: ' + args.map(String).join(' '), '#FBBF24');
+                origWarn.apply(console, args);
+            };
+            window.addEventListener('error', (e) => {
+                addLine(`JS ERROR: ${e.message} (${e.filename}:${e.lineno})`, '#EF4444');
+            });
+        })();
+    </script>
+
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+</body>
+
+</html>

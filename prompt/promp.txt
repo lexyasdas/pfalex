@@ -1,0 +1,576 @@
+# PLAN
+
+## Mimari Genel Bakış
+
+```
+Excel Upload
+    ↓
+Python (excel→json parser)
+    ↓
+data/
+  sku.json
+  malzeme.json (secret: fiyatlar)
+  pid.json (secret: savingAmount)
+    ↓
+Python Backend
+  ├── /chat endpoint
+  │     ├── system prompt builder
+  │     ├── memory manager (session)
+  │     ├── function call handler (secret burada kalır)
+  │     └── OpenAI GPT-4o mini
+  ├── /stt endpoint (Azure)
+  └── /tts endpoint (Azure)
+    ↓
+Frontend (HTML/CSS/JS)
+  ├── chat.html (tam ekran chat sayfası)
+  └── her sayfada floating buton (sağ alt)
+       └── config: activeSKU / activeStockKod / activePID set eder
+```
+
+---
+
+## Veri Modeli
+
+```
+sku.json
+pid.json  
+malzeme.json
+```
+
+---
+
+## Function Call Listesi
+
+```
+get_gerceklesen_fiyat(stockKod)
+get_sku_total_price(skuId)
+get_pid_saving(pidId)
+get_savings_by_stockkod(stockKod)
+get_savings_by_sku(skuId)
+get_ongoruFiyati(skuId)
+saveToMemory(note)
+```
+
+---
+
+## Memory Yapısı
+
+```
+session memory:
+  - sliding window: son 20 mesaj LLM'e gider
+  - important_notes: saveToMemory ile kaydedilenler
+  - last_active: {sku, stockKod, pid}
+
+her promptta:
+  system prompt + important_notes + sliding window
+```
+
+---
+
+## Güvenlik Prensibi
+
+```
+LLM'e giden:  secret değil (oranlar, açıklamalar, meta bilgiler)
+LLM'den gelen: tool_call ise → Python fonksiyon çalışır → secret orada kalır
+               text ise → direkt kullanıcıya
+
+Print logları:
+  [LLM_IN]  → LLM'e gönderilen mesaj
+  [LLM_OUT] → LLM'den gelen cevap
+  [FUNC_CALL] → hangi fonksiyon çağrıldı
+  [FUNC_RESULT] → fonksiyonun döndürdüğü değer (terminalde görünür, LLM'e gitmez)
+```
+
+---
+---
+
+# PROMPTLAR
+
+---
+
+## Prompt 1 — JSON Veri Modeli ve Excel Parser
+
+```
+Görev:
+Mevcut Python projesine veri katmanı ekleyeceksin.
+
+Amaç:
+Excel dosyalarından okunarak 3 adet JSON dosyası oluşturulacak.
+Bu JSON dosyaları projenin data/ klasöründe tutulacak.
+
+─── JSON DOSYALARI ───
+
+1) data/sku.json
+Her SKU için aşağıdaki alanlar tutulur:
+
+{
+  "SKU-001": {
+    "malzemeKisaMetni": "...",
+    "anaFonksiyon": "...",
+    "cardGroup": "...",
+    "platform": "...",
+    "numberOfPlaceSetting": 0,
+    "energyPerformance": "...",
+    "waterConsumption": 0.0,
+    "noiseLevel": "...",
+    "izolasyonKodlari": "...",
+    "aciklama": "...",
+    "malzemeListesi": ["ST-001", "ST-002"],
+
+    [SECRET]
+    "ongoruFiyati": {
+      "Ocak": 0.0, "Subat": 0.0, "Mart": 0.0,
+      "Nisan": 0.0, "Mayis": 0.0, "Haziran": 0.0,
+      "Temmuz": 0.0, "Agustos": 0.0, "Eylul": 0.0,
+      "Ekim": 0.0, "Kasim": 0.0, "Aralik": 0.0
+    },
+    [/SECRET]
+
+    "ongoruDususYuzdesi": 0.05,
+
+    "stockKodEtkiOranlari": {
+      "ST-001": 0.50,
+      "ST-002": 0.30
+    },
+
+    "pidEtkiOranlari": {
+      "ST-001": {"P1": 0.79, "P2": 0.21},
+      "ST-002": {"P3": 1.0}
+    }
+  }
+}
+
+2) data/malzeme.json
+Her stock kod (parça) için:
+
+{
+  "ST-001": {
+    "fiyatDegisimOrani": 0.12,
+    "aylikFiyatlar": {
+      "Ocak": 134.0,
+      "Subat": 141.0,
+      "Mart": 150.0
+    },
+
+    [SECRET]
+    "gerceklesenFiyat": 150.0
+    [/SECRET]
+  }
+}
+
+Not: gerceklesenFiyat kullanıcının Excel yüklerken seçtiği sheet'teki fiyattır.
+aylikFiyatlar ise zcoss.xlsx'in tüm sheetlerinden derlenir (sadece fiyat).
+fiyatDegisimOrani = (sonAyFiyat - ilkAyFiyat) / ilkAyFiyat
+
+3) data/pid.json
+Her proje için:
+
+{
+  "P1": {
+    "projectDescription": "...",
+    "savingsStartDate": "2024-01-01",
+
+    [SECRET]
+    "savingAmount": 5000.0
+    [/SECRET]
+  }
+}
+
+─── EXCEL PARSER ───
+
+Projenin mevcut "veri ekle / Excel yükle" akışına aşağıdaki davranışı ekle:
+
+1. Kullanıcı ana veri Excel'ini ve sheet adını seçer
+   → sku.json ve malzeme.json (seçili sheet = aktif ay) oluşturulur
+
+2. Kullanıcı zcoss.xlsx yüklediğinde
+   → tüm sheetler taranır
+   → her sheet için o malzemenin fiyatı aylikFiyatlar altına eklenir
+   → fiyatDegisimOrani hesaplanır
+   → malzeme.json güncellenir
+
+3. Her yüklemede ilgili JSON tamamen silinip yeniden oluşturulur (sıfırdan).
+
+4. Bu yükleme ve parse işlemlerini mevcut projeye nasıl entegre
+   edeceğini belirlemek için mevcut Excel yükleme kodunu incele
+   ve uygun yere ekle.
+
+─── KRİTİK NOTLAR ───
+- [SECRET] ile işaretli alanlar JSON'da tutulur ancak hiçbir zaman
+  OpenAI API'ye gönderilmeyecek. Bunu sonraki adımlarda
+  function call mimarisi sağlayacak.
+- data/ klasörü projenin root'unda olacak.
+- JSON encode'da Türkçe karakter sorunu yaşamamak için
+  ensure_ascii=False kullan.
+```
+
+---
+
+## Prompt 2 — Function Call Fonksiyonları
+
+```
+Görev:
+GPT-4o mini'ye tanıtılacak tool definition'ları ve bu tool'ların
+Python implementasyonlarını yaz.
+
+─── KRİTİK GÜVENLİK PRENSİBİ ───
+Secret alanlar (gerceklesenFiyat, savingAmount, ongoruFiyati)
+hiçbir zaman LLM'e gönderilmez.
+LLM sadece bir fonksiyon çağırmaya karar verir.
+Python fonksiyon JSON'dan okur, sonucu kullanıcıya döner.
+LLM sonucu yorumlamak için tekrar çağrılabilir ancak
+bu çağrıda sadece sayısal sonuç verilir, ham JSON verilmez.
+
+─── TOOL DEFINITIONS (OpenAI formatında) ───
+
+1. get_gerceklesen_fiyat
+   input:  stockKod (str)
+   output: o stock kodun gerceklesenFiyat değeri
+   secret: evet
+
+2. get_sku_total_price
+   input:  skuId (str)
+   output: o SKU'nun tüm malzemelerinin gerceklesenFiyat toplamı
+   secret: evet
+
+3. get_pid_saving
+   input:  pidId (str)
+   output: o PID'in savingAmount değeri
+   secret: evet
+
+4. get_savings_by_stockkod
+   input:  stockKod (str)
+   output: o stock kodu etkileyen tüm PID'ler,
+           her birinin savingAmount'u ve genel toplam
+   secret: evet
+
+5. get_savings_by_sku
+   input:  skuId (str)
+   output: o SKU'yu etkileyen tüm PID'lerin toplam saving'i
+   secret: evet
+
+6. get_ongoruFiyati
+   input:  skuId (str)
+   output: 12 aylık öngörü tablosu (Ocak→Aralık)
+           format: markdown tablo olarak döndür
+   secret: evet
+
+7. saveToMemory
+   input:  note (str)
+   output: "Kaydedildi" onayı
+   secret: hayır
+   not:    LLM hem kullanıcı "kaydet" dediğinde
+           hem de kendisi önemli gördüğünde tetikleyebilir
+
+─── PYTHON IMPLEMENTASYONU ───
+
+Her fonksiyon data/ klasöründeki ilgili JSON'u okur.
+İstenen hesaplamayı yapar.
+Sonucu döndürür.
+
+Eğer istenen SKU / stockKod / PID JSON'da bulunamazsa:
+  return {"error": "Veri bulunamadı. Lütfen SKU/stok kodu/PID'i kontrol edin."}
+
+─── FUNCTION CALL DISPATCHER ───
+
+OpenAI'dan tool_use yanıtı geldiğinde çalışacak
+bir dispatch fonksiyonu yaz:
+
+def handle_tool_call(tool_name, tool_input):
+    if tool_name == "get_gerceklesen_fiyat": ...
+    elif tool_name == "get_sku_total_price": ...
+    ...
+
+─── PRINT LOGLARI ───
+
+Her adımda aşağıdaki print'leri ekle:
+
+[FUNC_CALL] Fonksiyon: {tool_name} | Input: {tool_input}
+[FUNC_RESULT] Sonuç: {result}
+
+Bu print'ler terminalde görünür.
+LLM'e gitmez. Secret sızıp sızmadığını doğrulamak içindir.
+```
+
+---
+
+## Prompt 3 — Backend Chat Endpoint
+
+```
+Görev:
+Python backend'e /chat endpoint'i ekle.
+GPT-4o mini ile konuşacak, function call destekleyecek,
+session memory yönetecek.
+
+─── ENDPOINT ───
+
+POST /chat
+Body: {
+  "message": "kullanıcının mesajı",
+  "config": {
+    "activeSKU": "SKU-001",
+    "activeStockKod": "ST-001",
+    "activePID": "P1"
+  }
+}
+
+Response: {
+  "reply": "asistanın cevabı",
+  "updatedConfig": {
+    "activeSKU": "...",
+    "activeStockKod": "...",
+    "activePID": "..."
+  }
+}
+
+─── SESSION MEMORY ───
+
+Her session için bellekte tut:
+  - messages: son 20 mesaj (sliding window)
+  - importantNotes: saveToMemory ile kaydedilen notlar listesi
+  - lastActive: {activeSKU, activeStockKod, activePID}
+
+Session ID cookie veya basit bir session key ile yönet.
+(Tek kullanıcı olduğu için basit tutulabilir.)
+
+─── SYSTEM PROMPT ───
+
+Her istek öncesi system prompt şu bölümlerden oluşur:
+
+BÖLÜM 1 — Rol tanımı (statik)
+BÖLÜM 2 — Aktif config (her istekte güncellenir)
+  "Şu an konuşulan: SKU={activeSKU}, StockKod={activeStockKod}, PID={activePID}"
+BÖLÜM 3 — Önemli notlar (importantNotes listesi)
+  Boşsa bu bölüm eklenmez.
+
+─── CONFIG GÜNCELLEME KURALI ───
+
+LLM'den gelen cevabı parse ederek config güncelle:
+- Kullanıcı mesajında yeni bir SKU geçiyorsa activeSKU güncelle
+- Yeni bir stock kod geçiyorsa activeStockKod güncelle
+- Yeni bir PID geçiyorsa activePID güncelle
+
+Bu parse işlemini LLM'e yaptırmak yerine Python'da
+basit bir regex/keyword fonksiyonu ile yap.
+
+─── FUNCTION CALL AKIŞI ───
+
+1. OpenAI'ya mesajı gönder (tool_choice="auto")
+2. Yanıt tool_use içeriyorsa:
+   a. handle_tool_call() çağır (Prompt 2'den)
+   b. Sonucu messages'a ekle
+   c. OpenAI'ya tekrar gönder (LLM yorumlasın)
+   d. Final text yanıtı döndür
+3. Yanıt direkt text ise döndür
+
+─── PRINT LOGLARI ───
+
+[LLM_IN]  → OpenAI'ya gönderilen messages listesi
+            (system prompt dahil, secret OLMAMALI)
+[LLM_OUT] → OpenAI'dan gelen raw yanıt
+
+Bu loglar her istekte terminale basılır.
+Geliştirici secret'ın LLM'e gidip gitmediğini
+buradan kontrol eder.
+
+─── FALLBACK ───
+
+- JSON'da veri bulunamazsa fonksiyon hata döner,
+  LLM kullanıcıya: "İlgili veri bulunamadı.
+  Lütfen SKU/stok kodu/PID bilgisini kontrol edin." der.
+- OpenAI API hatası olursa kullanıcıya:
+  "Bağlantı hatası oluştu, lütfen tekrar deneyin." döndür.
+```
+
+---
+
+## Prompt 4 — System Prompt İçeriği
+
+```
+Görev:
+/chat endpoint'inde kullanılacak system prompt'un
+statik bölümünü yaz.
+
+─── SYSTEM PROMPT METNİ ───
+
+Sen bir ürün ve maliyet analiz asistanısın.
+Kullanıcı sana SKU (makine), stock kod (parça) ve
+PID (proje) hakkında sorular sorabilir.
+
+Davranış kuralların:
+
+1. GENEL SORULAR
+   Kullanıcı genel bir soru sorarsa (enerji verimliliği nedir,
+   bu teknoloji nasıl çalışır vb.) normal şekilde cevap ver.
+
+2. VERİYE DAYALI SORULAR
+   Fiyat, saving, öngörü gibi sorularda önce config'deki
+   aktif SKU/stockKod/PID'i kullan.
+   Eğer config boşsa ve kullanıcı belirtmediyse sor:
+   "Hangi SKU/stok kodu/proje hakkında bilgi almak istersiniz?
+    Son konuştuğumuz: {lastActive}. Buradan devam edelim mi?"
+
+3. SECRET VERİLER
+   Fiyat, saving ve öngörü bilgilerine direkt erişimin yok.
+   Bu bilgilere ihtiyaç duyduğunda ilgili fonksiyonu çağır.
+   Fonksiyon sonucunu kullanıcıya doğal bir dille aktar.
+   "Verilerinize göre..." veya "Sistemdeki bilgilere göre..."
+   gibi bir giriş yap.
+
+4. TABLO FORMAT
+   Öngörü fiyatı istendiğinde sonucu markdown tablo
+   olarak sun.
+   12 aylık saving listesi istendiğinde de tablo kullan.
+
+5. CONFIG GÜNCELLEME
+   Kullanıcı yeni bir SKU/stok kodu/PID belirtirse
+   bunu anladığını kısaca belirt:
+   "Tamam, şimdi [X] üzerinden devam ediyoruz."
+
+6. HAFIZA
+   Önemli bir soru veya bağlam tespit edersen
+   saveToMemory fonksiyonunu çağır.
+   Kullanıcı "bunu kaydet" veya "bunu hatırla" derse
+   mutlaka kaydet.
+
+7. FALLBACK
+   Veri bulunamazsa:
+   "Bu bilgiye şu an ulaşamıyorum. Lütfen
+   SKU/stok kodu/PID bilgisini kontrol edin."
+
+8. DİL
+   Kullanıcı Türkçe yazarsa Türkçe cevap ver.
+   İngilizce yazarsa İngilizce cevap ver.
+```
+
+---
+
+## Prompt 5 — STT / TTS Entegrasyonu
+
+```
+Görev:
+Azure Cognitive Services kullanarak Python backend'e
+STT (konuşmadan metne) ve TTS (metinden sese) ekle.
+
+─── STT ─── 
+POST /stt
+Body: ses dosyası (wav veya webm, frontend'den gelir)
+Response: { "text": "tanınan metin" }
+
+Azure Speech SDK kullan.
+Dil: önce Türkçe dene (tr-TR),
+     tanınamadıysa İngilizce (en-US).
+     (veya Azure'un otomatik dil algılama özelliğini kullan,
+      hangisi daha uygunsa onu seç)
+
+─── TTS ───
+POST /tts
+Body: { "text": "seslendirilecek metin" }
+Response: ses dosyası (mp3)
+
+Azure Neural TTS kullan.
+Türkçe metin → tr-TR-EmelNeural (veya uygun bir ses)
+İngilizce metin → en-US-JennyNeural (veya uygun bir ses)
+Dil tespitini basit bir heuristik ile yap
+(Türkçe karakterler varsa Türkçe, yoksa İngilizce).
+
+─── FRONTEND ENTEGRASYONU ───
+Chat arayüzünde:
+- Mikrofon butonu: basılı tut → ses kaydı başlar,
+  bırak → /stt'ye gönder → gelen metni input'a yaz → otomatik gönder
+- LLM cevabı gelince /tts'ye gönder → gelen sesi çal
+- Sesli modda kullanıcı isterse sesi durdurabilmeli (stop butonu)
+
+─── AZURE KONFİGÜRASYONU ───
+Azure anahtarları config dosyasından okunacak
+(hardcode edilmeyecek).
+```
+
+---
+
+## Prompt 6 — Chat Arayüzü (chat.html)
+
+```
+Görev:
+Projeye yeni bir chat.html sayfası ekle.
+Mevcut projenin tasarım diline uygun olsun.
+
+─── LAYOUT ───
+- Sol/üst: minimal header (bot adı, aktif SKU göstergesi)
+- Orta: mesaj alanı (kullanıcı sağda, asistan solda)
+- Alt: input alanı + gönder butonu + mikrofon butonu
+
+─── HAZIR SORU ÖNERİLERİ ───
+Chat ilk açıldığında veya mesaj alanı boşken
+tıklanabilir chip'ler göster:
+
+"Toplam fiyat nedir?"
+"Öngörü tablosunu göster"
+"Saving'leri listele"
+"Bu SKU'nun özeti"
+"En çok etkileyen proje hangisi?"
+
+Chip'e tıklanınca direkt o soru gönderilsin.
+
+─── LOADING ───
+LLM cevap beklenirken "..." animasyonu göster.
+Function call çalışırken "Veriler getiriliyor..." göster.
+
+─── CONFIG GÖSTERGESİ ───
+Header'da küçük bir alanda:
+"SKU: {activeSKU} | Parça: {activeStockKod} | PID: {activePID}"
+Config değişince bu alan güncellenir.
+
+─── API BAĞLANTISI ───
+Tüm istekler /chat endpoint'ine fetch ile gider.
+Her istekte mevcut config gönderilir.
+Gelen updatedConfig ile frontend config güncellenir.
+
+─── GENEL ───
+Tablo içeren markdown cevaplar düzgün render edilsin
+(marked.js veya benzeri bir kütüphane kullan).
+Sağ alt köşede "Sesi Durdur" butonu sadece TTS çalarken görünsün.
+```
+
+---
+
+## Prompt 7 — Floating Buton (Her Sayfaya Entegrasyon)
+
+```
+Görev:
+Projedeki her sayfanın sağ alt köşesine
+"💬 Asistana Sor" floating butonu ekle.
+
+─── DAVRANIM ───
+1. Butona tıklanınca chat paneli açılır (popup/drawer).
+   Tam sayfa gitmek yerine overlay panel olsun.
+
+2. Panel açılırken o an görüntülenen sayfadaki
+   SKU / stock kod / PID bilgisi otomatik olarak
+   config'e set edilir.
+
+─── KRİTİK SORU ───
+Bu sayfada o an hangi SKU/stockKod/PID görüntülendiğini
+almak için mevcut projenin nasıl bir yapısı var?
+(URL parametresi mi, sayfadaki bir HTML elementi mi,
+Python template variable mi, başka bir yöntem mi?)
+Mevcut kodu incele ve en uygun yöntemi kullan.
+Yöntemi kod yorumunda belirt.
+
+─── FLOATING BUTON STİLİ ───
+- Sabit pozisyon, sağ alt köşe
+- Projenin renk temasıyla uyumlu
+- Hover'da küçük tooltip: "Asistana Sor"
+- Chat paneli açıkken buton "✕" olarak değişir
+
+─── PANEL ───
+- Ekranın sağından kayan drawer veya centered modal
+- chat.html içindeki mesaj alanı ve input buraya taşınır
+  (kod tekrarı olmasın, component olarak düzenle)
+- Panel kapanınca konuşma memory'de kalır,
+  tekrar açılınca kaldığı yerden devam eder
+```
+
+---
+
+Tüm promptlar bu sırayla uygulanacak. Her prompt bir öncekinin üzerine inşa ediyor. Kodlayan AI'ya **sırasıyla** ver, aralarında projeyi test et.

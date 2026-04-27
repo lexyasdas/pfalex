@@ -1,0 +1,39 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          pip install pyinstaller
+          pip install -r requirements.txt
+
+      - name: Build Windows exe
+        run: |
+          pyinstaller --onefile `
+            --name "PriceForecastAnalytics" `
+            --add-data "templates;templates" `
+            --add-data "static;static" `
+            --add-data "config.ini;." `
+            --add-data "pfa_phase1.py;." `
+            --add-data "pfa_phase2.py;." `
+            app.py
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PFA-Windows
+          path: dist/PriceForecastAnalytics.exe

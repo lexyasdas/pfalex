@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PFA Phase 1.5 — SKU Analizi</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 72px 16px 60px;
+        }
+
+        .page {
+            width: 100%;
+            max-width: 1600px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -.4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 6px;
+        }
+
+        /* ── Search bar ── */
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .search-bar input[type="text"] {
+            flex: 1;
+            padding: 11px 15px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text);
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        .search-bar input:focus {
+            border-color: var(--blue);
+            box-shadow: 0 0 0 3px var(--blue-glow);
+        }
+
+        .search-bar button {
+            padding: 11px 24px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            background: var(--blue);
+            color: #fff;
+            transition: opacity .2s;
+        }
+
+        .search-bar button:hover {
+            opacity: .85;
+        }
+
+        /* ── Info band ── */
+        .info-band {
+            display: none;
+            padding: 11px 16px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            background: rgba(37, 99, 235, .12);
+            border: 1px solid rgba(37, 99, 235, .3);
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        .info-band.show {
+            display: block;
+        }
+
+        .info-band strong {
+            color: var(--blue);
+        }
+
+        /* ── Filter strip ── */
+        .filter-strip {
+            display: none;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 16px 18px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            margin-bottom: 20px;
+        }
+
+        .filter-strip.show {
+            display: flex;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-group label {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--sub);
+        }
+
+        .filter-group input,
+        .filter-group select {
+            padding: 8px 12px;
+            min-width: 160px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 12.5px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        .filter-group input:focus,
+        .filter-group select:focus {
+            border-color: var(--blue);
+        }
+
+        /* pill buttons */
+        .pill-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .pill {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--sub);
+            user-select: none;
+            transition: background .15s, color .15s, border-color .15s;
+        }
+
+        .pill.active {
+            background: var(--blue);
+            color: #fff;
+            border-color: var(--blue);
+        }
+
+        .pill.month-pill.active {
+            background: #D97706;
+            border-color: #D97706;
+        }
+
+        /* ── Summary cards ── */
+        .summary-row {
+            display: none;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .summary-row.show {
+            display: grid;
+        }
+
+        .sum-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 18px;
+        }
+
+        .sum-card .lbl {
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--sub);
+            margin-bottom: 6px;
+        }
+
+        .sum-card .val {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -.5px;
+        }
+
+        .sum-card .sub {
+            font-size: 11px;
+            color: var(--sub);
+            margin-top: 2px;
+        }
+
+        /* ── Table area ── */
+        .table-wrap {
+            display: none;
+            overflow-x: auto;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        .table-wrap.show {
+            display: block;
+        }
+
+        #resultTable {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+        }
+
+        #resultTable th {
+            padding: 9px 14px;
+            background: var(--surface);
+            color: var(--sub);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        #resultTable th.sortable {
+            cursor: pointer;
+        }
+
+        #resultTable th.sortable:hover {
+            color: var(--blue);
+        }
+
+        #resultTable th.sorted {
+            color: #D97706;
+        }
+
+        #resultTable td {
+            padding: 5px 10px;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+            text-align: right;
+            color: var(--text-dim);
+        }
+
+        #resultTable td.left {
+            text-align: left;
+        }
+
+        #resultTable td.zero {
+            color: var(--border-h);
+        }
+
+        #resultTable tr.total-row td {
+            background: var(--surface);
+            font-weight: 800;
+            color: var(--text);
+        }
+
+        #resultTable tr.year-hdr td {
+            background: var(--blue);
+            color: #fff;
+            font-weight: 700;
+            font-size: 13px;
+            letter-spacing: .3px;
+            text-align: left;
+            padding: 8px 14px;
+        }
+
+        #resultTable td.grand {
+            font-weight: 700;
+            color: #D97706;
+        }
+
+        /* loading */
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: var(--sub);
+            font-size: 13px;
+        }
+
+        .err-msg {
+            color: #EF4444;
+            font-size: 13px;
+            padding: 10px 0;
+        }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema değiştir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+
+    <a href="/" class="back-link">← Home</a>
+
+    <div class="page">
+
+        <div class="header">
+            <h1>SKU-Level Material Analysis</h1>
+            <p>Uses Phase 1 output to perform detailed savings analysis at SKU level</p>
+        </div>
+
+        <!-- Description -->
+        <div
+            style="background:rgba(217,119,6,.08); border:1px solid rgba(217,119,6,.25); border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:12.5px; line-height:1.7; color:var(--text-dim);">
+            <div style="font-weight:700; color:var(--text); margin-bottom:6px; font-size:13px;">📖 What This Phase Does
+            </div>
+            Loads the <strong>Phase 1 output Excel</strong> and breaks down savings data at the SKU level.
+            Shows each StockCode · ProjectID with monthly savings amounts, filterable by year, month,
+            and project. Summary cards show total savings, project count, and peak month.
+            <div style="margin-top:8px; font-size:11.5px; color:var(--sub);">
+                <strong>Required:</strong> Phase 1 Output Excel (.xlsx) · SKU Code<br>
+                <strong>Features:</strong> Year/Month pill filters · Stock Code & Project ID text filters · Sortable
+                columns
+            </div>
+        </div>
+
+        <!-- Excel path + SKU -->
+        <div class="card" style="margin-bottom:20px;">
+            <div class="field">
+                <label>Phase 1 Çıktı Excel (.xlsx)</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <div class="input-wrap" style="flex:1;">
+                        <input type="text" id="excelPath"
+                            placeholder="Dosya yolunu yapıştırın — örn. /Users/.../pfa_phase1_2025.xlsx" />
+                    </div>
+                    <button onclick="browseFilePath()"
+                        style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄
+                        Seç</button>
+                </div>
+            </div>
+            <div class="search-bar" style="margin-top:0;">
+                <input type="text" id="skuInput" placeholder="SKU girin — örn. 7600107377"
+                    onkeydown="if(event.key==='Enter') searchSKU()" />
+                <button onclick="searchSKU()">🔍 Ara</button>
+            </div>
+            <div id="errMsg" class="err-msg" style="display:none;"></div>
+        </div>
+
+        <!-- Info band -->
+        <div id="infoBand" class="info-band"></div>
+
+        <!-- Filter strip (aktif sonra) -->
+        <div id="filterStrip" class="filter-strip">
+
+            <!-- Yıl pills -->
+            <div class="filter-group">
+                <label>Yıl</label>
+                <div class="pill-group" id="yearPills"></div>
+            </div>
+
+            <!-- Ay pills -->
+            <div class="filter-group">
+                <label>Ay</label>
+                <div class="pill-group" id="monthPills"></div>
+            </div>
+
+            <!-- Stock Code -->
+            <div class="filter-group">
+                <label>Stock Code</label>
+                <input type="text" id="scFilter" placeholder="Filter..."
+                    onkeydown="if(event.key==='Enter') applyFilters()" />
+            </div>
+
+            <!-- Project ID -->
+            <div class="filter-group">
+                <label>Project ID</label>
+                <input type="text" id="pidFilter" placeholder="Filter..."
+                    onkeydown="if(event.key==='Enter') applyFilters()" />
+            </div>
+
+            <!-- Proje seç -->
+            <div class="filter-group">
+                <label>Proje Seç</label>
+                <select id="projectFilter">
+                    <option value="">— Tümü —</option>
+                </select>
+            </div>
+
+            <!-- Look button -->
+            <div style="width:100%; display:flex; justify-content:center; margin-top:8px;">
+                <button id="lookBtn" onclick="applyFilters()" style="padding:10px 28px; border-radius:10px; font-size:13px; font-weight:700;
+                    background:linear-gradient(135deg,#2563EB,#60A5FA); border:none; color:#fff;
+                    cursor:pointer; font-family:inherit; letter-spacing:0.5px;
+                    transition:transform .15s,box-shadow .15s;"
+                    onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 4px 16px rgba(37,99,235,0.35)';"
+                    onmouseout="this.style.transform='';this.style.boxShadow='';">
+                    Look
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Summary cards -->
+        <div id="summaryRow" class="summary-row">
+            <div class="sum-card">
+                <div class="lbl">Toplam Tasarruf</div>
+                <div class="val" id="sumTotal">—</div>
+                <div class="sub">tüm filtrelerle</div>
+            </div>
+            <div class="sum-card">
+                <div class="lbl">Proje Sayısı</div>
+                <div class="val" id="sumProjects">—</div>
+                <div class="sub">benzersiz satır</div>
+            </div>
+            <div class="sum-card">
+                <div class="lbl">Yıl Sayısı</div>
+                <div class="val" id="sumYears">—</div>
+                <div class="sub">veri bulunan</div>
+            </div>
+            <div class="sum-card">
+                <div class="lbl">En Yüksek Ay</div>
+                <div class="val" id="sumBestMonth">—</div>
+                <div class="sub" id="sumBestMonthVal"></div>
+            </div>
+        </div>
+
+        <!-- Result table -->
+        <div id="tableWrap" class="table-wrap">
+            <table id="resultTable"></table>
+        </div>
+
+        <!-- Debug Console -->
+        <details style="margin-top:20px;">
+            <summary
+                style="font-size:11px; font-weight:700; color:var(--sub); cursor:pointer; text-transform:uppercase; letter-spacing:1px;">
+                💻 Debug Console</summary>
+            <div id="debugConsole"
+                style="margin-top:8px; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 14px; max-height:300px; overflow-y:auto; font-size:11px; font-family:'JetBrains Mono','Courier New',monospace; line-height:1.7; color:var(--text-dim);">
+                Console ready.</div>
+        </details>
+
+    </div><!-- /page -->
+
+    <script>
+        const MONTHS_ALL = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const MONTHS_TR = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+        const mTR = Object.fromEntries(MONTHS_ALL.map((m, i) => [m, MONTHS_TR[i]]));
+
+        let state = {
+            excelPath: "",
+            sku: "",
+            foundYears: [],
+            allProjects: [],
+            selYears: [],          // seçili yıllar (boş = tümü)
+            selMonths: [],          // seçili aylar (boş = tümü)
+            sortCol: "total",     // hangi kolona göre sort
+        };
+
+        // ── Hata göster ──
+        function showErr(msg) {
+            const el = document.getElementById('errMsg');
+            el.textContent = msg;
+            el.style.display = msg ? 'block' : 'none';
+        }
+
+        // ── Dosya seçici ──
+        async function browseFilePath() {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+                document.getElementById('excelPath').value = data.path;
+            } catch (e) { console.error(e); }
+        }
+
+        // ── SKU Arama ──
+        async function searchSKU() {
+            const excel = document.getElementById('excelPath').value.trim();
+            const sku = document.getElementById('skuInput').value.trim();
+            showErr('');
+            if (!excel || !sku) { showErr('Excel yolu ve SKU zorunludur.'); return; }
+
+            state.excelPath = excel;
+            state.sku = sku;
+
+            document.getElementById('infoBand').className = 'info-band';
+            document.getElementById('infoBand').innerHTML = 'Searching...';
+            document.getElementById('infoBand').classList.add('show');
+
+            try {
+                const res = await fetch('/api/phase1half/search', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ excel_path: excel, sku })
+                });
+                const data = await res.json();
+                if (!res.ok) { showErr(data.error || 'Hata'); document.getElementById('infoBand').className = 'info-band'; return; }
+
+                if (!data.found_years || data.found_years.length === 0) {
+                    showErr(`"${sku}" SKU'su hiçbir yılda bulunamadı.`);
+                    document.getElementById('infoBand').className = 'info-band';
+                    return;
+                }
+
+                state.foundYears = data.found_years;
+                state.allProjects = data.projects;
+                state.selYears = [];
+                state.selMonths = [];
+
+                // Info band
+                document.getElementById('infoBand').innerHTML =
+                    `<strong>${sku}</strong> SKU'su şu yıllarda bulundu: <strong>${data.found_years.join(', ')}</strong>`;
+
+                buildFilters(data);
+                applyFilters();
+
+            } catch (e) { showErr('Sunucuya bağlanılamadı: ' + e); document.getElementById('infoBand').className = 'info-band'; }
+        }
+
+        // ── Filtre yapısını kur ──
+        function buildFilters(data) {
+            // Yıl pills
+            const yp = document.getElementById('yearPills');
+            yp.innerHTML = '';
+            const allYBtn = makePill('All', true, () => { state.selYears = []; refreshPills('year'); });
+            allYBtn.id = 'ypAll'; yp.appendChild(allYBtn);
+            data.found_years.forEach(y => {
+                const btn = makePill(y, false, () => {
+                    toggleArr(state.selYears, y);
+                    refreshPills('year');
+                });
+                btn.dataset.val = y; yp.appendChild(btn);
+            });
+
+            // Ay pills
+            const mp = document.getElementById('monthPills');
+            mp.innerHTML = '';
+            const allMBtn = makePill('All', true, () => { state.selMonths = []; refreshPills('month'); });
+            allMBtn.id = 'mpAll'; allMBtn.classList.add('month-pill'); mp.appendChild(allMBtn);
+            MONTHS_ALL.forEach(m => {
+                const btn = makePill(mTR[m] || m, false, () => {
+                    toggleArr(state.selMonths, m);
+                    refreshPills('month');
+                });
+                btn.classList.add('month-pill'); btn.dataset.val = m; mp.appendChild(btn);
+            });
+
+            // Proje dropdown
+            const pd = document.getElementById('projectFilter');
+            pd.innerHTML = '<option value="">— Tümü —</option>';
+            data.projects.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = opt.textContent = p;
+                pd.appendChild(opt);
+            });
+
+            document.getElementById('filterStrip').classList.add('show');
+            document.getElementById('summaryRow').classList.add('show');
+        }
+
+        function makePill(label, active, onClick) {
+            const btn = document.createElement('button');
+            btn.className = 'pill' + (active ? ' active' : '');
+            btn.textContent = label;
+            btn.onclick = onClick;
+            return btn;
+        }
+
+        function toggleArr(arr, val) {
+            const i = arr.indexOf(val);
+            if (i >= 0) arr.splice(i, 1); else arr.push(val);
+        }
+
+        function refreshPills(type) {
+            if (type === 'year') {
+                document.getElementById('ypAll').className = 'pill' + (state.selYears.length === 0 ? ' active' : '');
+                document.querySelectorAll('#yearPills .pill[data-val]').forEach(b => {
+                    b.className = 'pill' + (state.selYears.includes(b.dataset.val) ? ' active' : '');
+                });
+            } else {
+                document.getElementById('mpAll').className = 'pill month-pill' + (state.selMonths.length === 0 ? ' active' : '');
+                document.querySelectorAll('#monthPills .pill[data-val]').forEach(b => {
+                    b.className = 'pill month-pill' + (state.selMonths.includes(b.dataset.val) ? ' active' : '');
+                });
+            }
+        }
+
+        // ── Filtreleri uygula → veri çek ──
+        function applyFilters() {
+            _fetchData();
+        }
+
+        async function _fetchData() {
+            if (!state.excelPath || !state.sku) return;
+            document.getElementById('tableWrap').classList.remove('show');
+
+            try {
+                const res = await fetch('/api/phase1half/data', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        excel_path: state.excelPath,
+                        sku: state.sku,
+                        years: state.selYears,
+                        months: state.selMonths,
+                        sc_filter: document.getElementById('scFilter').value.trim(),
+                        pid_filter: document.getElementById('pidFilter').value.trim(),
+                        project_filter: document.getElementById('projectFilter').value,
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) { showErr(data.error || 'Hata'); return; }
+                renderTable(data);
+                renderSummary(data);
+            } catch (e) { showErr('Sunucuya bağlanılamadı: ' + e); }
+        }
+
+        // ── Tablo render ──
+        function renderTable(data) {
+            const tbl = document.getElementById('resultTable');
+            const months = data.months;   // gösterilecek ay listesi
+            tbl.innerHTML = '';
+
+            const numFmt = v => (v === 0) ? '-' : v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            Object.keys(data.years_data).forEach(year => {
+                const rows = data.years_data[year];
+                if (!rows || rows.length === 0) return;
+
+                // Yıl başlık satırı
+                const yr = tbl.insertRow();
+                yr.className = 'year-hdr';
+                const ytd = yr.insertCell(); ytd.colSpan = 4 + months.length + 1;
+                ytd.textContent = year;
+
+                // Kolon başlıkları
+                const hr = tbl.insertRow();
+                const fixedHdrs = ['Stock Code', 'Project ID', 'Project Description'];
+                [...fixedHdrs, ...months.map(m => mTR[m] || m), 'Total'].forEach((h, i) => {
+                    const th = document.createElement('th');
+                    th.textContent = h;
+                    if (i >= fixedHdrs.length) {
+                        th.className = 'sortable';
+                        const colKey = i === fixedHdrs.length + months.length ? 'total' : months[i - fixedHdrs.length];
+                        if (colKey === state.sortCol) th.classList.add('sorted');
+                        th.onclick = () => { state.sortCol = colKey; _fetchData(); };
+                    }
+                    hr.appendChild(th);
+                });
+
+                // Total row (at the top, right after headers)
+                const totals = data.totals[year] || {};
+                const tr2 = tbl.insertRow(); tr2.className = 'total-row';
+                const tc0 = tr2.insertCell(); tc0.colSpan = 3; tc0.className = 'left'; tc0.textContent = 'TOTAL';
+                months.forEach(m => {
+                    const td = tr2.insertCell(); td.textContent = numFmt(totals[m] || 0);
+                });
+                const gtd = tr2.insertCell(); gtd.textContent = numFmt(totals['grand'] || 0); gtd.className = 'grand';
+
+                // Data rows
+                rows.forEach(r => {
+                    const tr = tbl.insertRow();
+                    const addL = v => { const td = tr.insertCell(); td.className = 'left'; td.textContent = v; return td; };
+                    const addR = v => {
+                        const td = tr.insertCell(); td.textContent = numFmt(v);
+                        if (v === 0) td.className = 'zero'; return td;
+                    };
+                    addL(r.sc); addL(r.pid);
+                    const pd = addL(r.pdesc);
+                    pd.style.maxWidth = '240px'; pd.style.overflow = 'hidden'; pd.style.textOverflow = 'ellipsis'; pd.title = r.pdesc;
+                    months.forEach(m => addR(r.months[m] || 0));
+                    const totTd = tr.insertCell(); totTd.textContent = numFmt(r.total);
+                    totTd.className = 'grand';
+                });
+            });
+
+            document.getElementById('tableWrap').classList.add('show');
+        }
+
+        // ── Özet kartlar ──
+        function renderSummary(data) {
+            let grandTotal = 0, projectCount = 0, yearCount = 0;
+            const monthSums = {};
+            Object.keys(data.years_data).forEach(y => {
+                const rows = data.years_data[y];
+                if (rows && rows.length) {
+                    yearCount++;
+                    rows.forEach(r => {
+                        projectCount++;
+                        grandTotal += r.total;
+                        Object.entries(r.months).forEach(([m, v]) => { monthSums[m] = (monthSums[m] || 0) + v; });
+                    });
+                }
+            });
+            const numFmt2 = v => v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('sumTotal').textContent = numFmt2(grandTotal) + ' €';
+            document.getElementById('sumProjects').textContent = projectCount;
+            document.getElementById('sumYears').textContent = yearCount;
+            // En yüksek ay
+            let bestM = '—', bestV = 0;
+            Object.entries(monthSums).forEach(([m, v]) => { if (v > bestV) { bestV = v; bestM = m; } });
+            document.getElementById('sumBestMonth').textContent = mTR[bestM] || bestM;
+            document.getElementById('sumBestMonthVal').textContent = bestV ? numFmt2(bestV) + ' €' : '';
+        }
+
+        // ── Debug Console Interceptor ─────────────────────────────────
+        (function () {
+            const box = document.getElementById('debugConsole');
+            if (!box) return;
+            function addLine(msg, color) {
+                const line = document.createElement('div');
+                line.style.color = color || 'var(--text-dim)';
+                line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+                box.appendChild(line);
+                box.scrollTop = box.scrollHeight;
+            }
+            // Intercept fetch
+            const origFetch = window.fetch;
+            window.fetch = async function (...args) {
+                const url = typeof args[0] === 'string' ? args[0] : args[0]?.url || '?';
+                const method = args[1]?.method || 'GET';
+                addLine(`>> ${method} ${url}`, '#60A5FA');
+                try {
+                    const res = await origFetch.apply(this, args);
+                    const status = res.status;
+                    const color = status >= 400 ? '#EF4444' : '#34D399';
+                    addLine(`<< ${status} ${url}`, color);
+                    return res;
+                } catch (e) {
+                    addLine(`FETCH ERROR: ${e.message}`, '#EF4444');
+                    throw e;
+                }
+            };
+            // Intercept console.error
+            const origErr = console.error;
+            console.error = function (...args) {
+                addLine('ERR: ' + args.map(String).join(' '), '#EF4444');
+                origErr.apply(console, args);
+            };
+            // Intercept console.warn
+            const origWarn = console.warn;
+            console.warn = function (...args) {
+                addLine('WARN: ' + args.map(String).join(' '), '#FBBF24');
+                origWarn.apply(console, args);
+            };
+            // Catch unhandled errors
+            window.addEventListener('error', (e) => {
+                addLine(`JS ERROR: ${e.message} (${e.filename}:${e.lineno})`, '#EF4444');
+            });
+        })();
+    </script>
+
+
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+</body>
+
+</html>

@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PFA AI Assistant — Price Forecast Analytics</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 72px 16px 40px;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 800px;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -.4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 6px;
+        }
+
+        .chat-container {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Setup card */
+        .setup-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 24px 28px;
+        }
+
+        .setup-card .field {
+            margin-bottom: 16px;
+        }
+
+        .setup-card .field:last-child {
+            margin-bottom: 0;
+        }
+
+        .setup-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        select.dropdown {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--text);
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        select.dropdown:focus {
+            border-color: var(--blue);
+        }
+
+        /* Status badge */
+        .ollama-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .ollama-status.ok {
+            background: rgba(34, 197, 94, .1);
+            color: var(--success);
+            border: 1px solid rgba(34, 197, 94, .25);
+        }
+
+        .ollama-status.err {
+            background: rgba(239, 68, 68, .1);
+            color: var(--error);
+            border: 1px solid rgba(239, 68, 68, .25);
+        }
+
+        /* Chat area */
+        .chat-box {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            min-height: 400px;
+            max-height: 520px;
+            overflow-y: auto;
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .chat-box::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .chat-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-box::-webkit-scrollbar-thumb {
+            background: var(--border-h);
+            border-radius: 3px;
+        }
+
+        /* Message bubbles */
+        .msg {
+            display: flex;
+            gap: 10px;
+            max-width: 88%;
+            animation: fadeIn .3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .msg.ai {
+            align-self: flex-start;
+        }
+
+        .msg-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+
+        .msg.user .msg-avatar {
+            background: var(--blue);
+        }
+
+        .msg.ai .msg-avatar {
+            background: linear-gradient(135deg, #7C3AED, #EC4899);
+        }
+
+        .msg-body {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 13.5px;
+            line-height: 1.7;
+            color: var(--text);
+        }
+
+        .msg.user .msg-body {
+            background: var(--blue-dim);
+            border-color: rgba(59, 130, 246, .25);
+        }
+
+        .msg-body p {
+            margin: 0 0 8px;
+        }
+
+        .msg-body p:last-child {
+            margin-bottom: 0;
+        }
+
+        .msg-body strong {
+            color: var(--text);
+        }
+
+        .msg-body ul,
+        .msg-body ol {
+            margin: 4px 0 8px 18px;
+        }
+
+        .msg-body li {
+            margin-bottom: 4px;
+        }
+
+        .msg-body code {
+            background: var(--card);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .msg-body table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+
+        .msg-body table th,
+        .msg-body table td {
+            border: 1px solid var(--border);
+            padding: 4px 8px;
+            text-align: right;
+        }
+
+        .msg-body table th {
+            background: var(--card);
+            font-weight: 600;
+            text-align: left;
+        }
+
+        /* Typing indicator */
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 8px 0;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            background: var(--sub);
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: .2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: .4s;
+        }
+
+        @keyframes typing {
+
+            0%,
+            60%,
+            100% {
+                transform: translateY(0);
+                opacity: .4;
+            }
+
+            30% {
+                transform: translateY(-6px);
+                opacity: 1;
+            }
+        }
+
+        /* Input area */
+        .input-area {
+            display: flex;
+            gap: 10px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 16px;
+        }
+
+        .input-area textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            color: var(--text);
+            resize: none;
+            min-height: 24px;
+            max-height: 120px;
+            line-height: 1.5;
+        }
+
+        .input-area textarea::placeholder {
+            color: var(--sub);
+        }
+
+        .send-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: none;
+            background: var(--btn-grad);
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            align-self: flex-end;
+            transition: opacity .2s;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            opacity: .85;
+        }
+
+        .send-btn:disabled {
+            opacity: .35;
+            cursor: not-allowed;
+        }
+
+        /* Preset questions */
+        .presets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .preset-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 7px 14px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: border-color .2s, background .2s;
+            white-space: nowrap;
+        }
+
+        .preset-btn:hover {
+            border-color: var(--blue);
+            background: var(--blue-dim);
+            color: var(--text);
+        }
+
+        /* Empty state */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 300px;
+            color: var(--sub);
+            text-align: center;
+        }
+
+        .empty-state .icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            opacity: .5;
+        }
+
+        .empty-state h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+            max-width: 360px;
+            line-height: 1.6;
+        }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema değiştir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+    <a href="/" class="back-link">← Home</a>
+
+    <div class="header">
+        <h1>🤖 AI Assistant</h1>
+        <p>Phase 2 çıktısını yükle, SKU hakkında doğal dilde soru sor</p>
+    </div>
+
+    <div class="chat-container">
+
+        <!-- Setup -->
+        <div class="setup-card">
+            <div class="setup-row">
+                <div class="field">
+                    <label>📁 Phase 2 Excel</label>
+                    <div style="display:flex; gap:8px;">
+                        <select class="dropdown" id="excelSelect" onchange="onExcelChange()" style="flex:1;">
+                            <option value="">— Dosya seçin —</option>
+                        </select>
+                        <button onclick="browseExcel()"
+                            style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:var(--surface); border:1px solid var(--border); color:var(--text-dim); cursor:pointer; font-family:inherit; white-space:nowrap;">📄</button>
+                    </div>
+                </div>
+                <div class="field">
+                    <label>📊 Sheet</label>
+                    <select class="dropdown" id="sheetSelect">
+                        <option value="">— Excel seçin —</option>
+                    </select>
+                </div>
+            </div>
+            <div class="setup-row" style="margin-top:8px;">
+                <div class="field">
+                    <label>🏷️ SKU <span class="optional">(opsiyonel — soruda da yazabilirsiniz)</span></label>
+                    <select class="dropdown" id="skuSelect">
+                        <option value="">— Otomatik (sorudan çıkar) —</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Ollama Durumu</label>
+                    <div id="ollamaStatus" class="ollama-status err" style="margin-top: 4px;">
+                        ⏳ Kontrol ediliyor...
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div class="chat-box" id="chatBox">
+            <div class="empty-state" id="emptyState">
+                <div class="icon">💬</div>
+                <h3>Merhaba!</h3>
+                <p>Yukarıdan Phase 2 Excel dosyasını seçin ve SKU hakkında sorularınızı sorun. Örneğin: <em>"Bu SKU'nun
+                        fiyat trendi nasıl?"</em></p>
+            </div>
+        </div>
+
+        <!-- Preset Questions -->
+        <div class="presets" id="presets">
+            <button class="preset-btn" onclick="askPreset('Bu SKU için fiyat trendi nasıl? Artış mı azalış mı var?')">📈 Trend Analizi</button>
+            <button class="preset-btn" onclick="askPreset('Öngörü doğruluğu nasıl? Hangi aylarda Error yüksek?')">🎯 Tahmin Doğruluğu</button>
+            <button class="preset-btn" onclick="askPreset('Hangi projeler fiyatı en çok etkiliyor? Saving toplamı nedir?')">💰 Proje Etkisi</button>
+            <button class="preset-btn" onclick="askPreset('Delay veya silinen proje var mı? Risk ve dikkat edilecek noktalar neler?')">⚠️ Risk Raporu</button>
+            <button class="preset-btn" onclick="askPreset('Bu SKU için yıl sonu fiyat tahminin ne olur? Mevcut trende göre yorumla.')">🔮 Yıl Sonu Tahmini</button>
+            <button class="preset-btn" onclick="askPreset('Bu SKU nun tüm verisini özetle. Kısa bir rapor ver.')">📋 Özet Rapor</button>
+        </div>
+
+        <!-- Input -->
+        <div class="input-area">
+            <textarea id="userInput" rows="1" placeholder="SKU hakkında sorunuzu yazın..."
+                onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); sendMessage();}"
+                oninput="autoResize(this)"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="Gönder">➤</button>
+        </div>
+
+    </div>
+
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+    <script>
+        // ── State ─────────────────────────────────────────────────────
+        let isStreaming = false;
+        const sessionId = 'chat_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+
+        // ── Init ─────────────────────────────────────────────────
+        window.addEventListener('load', async () => {
+            await loadFiles();
+            await checkOllama();
+        });
+
+        async function loadFiles() {
+            try {
+                const res = await fetch('/api/files');
+                const data = await res.json();
+                const files = (data.files || []).filter(f =>
+                    f.endsWith('.xlsx') && !f.startsWith('~'));
+                const sel = document.getElementById('excelSelect');
+                files.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    sel.appendChild(opt);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        async function checkOllama() {
+            try {
+                const res = await fetch('/api/ai/status');
+                const data = await res.json();
+                const el = document.getElementById('ollamaStatus');
+                if (data.ok) {
+                    el.className = 'ollama-status ok';
+                    el.textContent = '✓ Ollama aktif — ' + (data.models || []).join(', ');
+                } else {
+                    el.className = 'ollama-status err';
+                    el.textContent = '✗ ' + (data.error || 'Bağlantı hatası');
+                }
+            } catch (e) {
+                const el = document.getElementById('ollamaStatus');
+                el.className = 'ollama-status err';
+                el.textContent = '✗ Backend hatası';
+            }
+        }
+
+        async function browseExcel() {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+                const sel = document.getElementById('excelSelect');
+                const opt = document.createElement('option');
+                opt.value = data.path;
+                opt.textContent = '[+] ' + data.filename;
+                sel.appendChild(opt);
+                sel.value = data.path;
+                onExcelChange();
+            } catch (e) { console.error(e); }
+        }
+
+        async function onExcelChange() {
+            const filename = document.getElementById('excelSelect').value;
+            const sheetSel = document.getElementById('sheetSelect');
+            const skuSel = document.getElementById('skuSelect');
+
+            sheetSel.innerHTML = '<option value="">— Yükleniyor... —</option>';
+            skuSel.innerHTML = '<option value="">— Otomatik —</option>';
+
+            if (!filename) {
+                sheetSel.innerHTML = '<option value="">— Excel seçin —</option>';
+                return;
+            }
+
+            // Load sheets
+            try {
+                const res = await fetch('/api/phase2/sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+                const data = await res.json();
+                sheetSel.innerHTML = '';
+                (data.sheets || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s; opt.textContent = s;
+                    sheetSel.appendChild(opt);
+                });
+            } catch (e) {
+                sheetSel.innerHTML = '<option value="">HATA</option>';
+            }
+
+            // Load SKUs
+            try {
+                const res = await fetch('/api/ai/skus', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ excel_path: filename })
+                });
+                const data = await res.json();
+                skuSel.innerHTML = '<option value="">— Otomatik (sorudan çıkar) —</option>';
+                (data.skus || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s; opt.textContent = s;
+                    skuSel.appendChild(opt);
+                });
+            } catch (e) { console.error(e); }
+        }
+
+        // ── Chat ─────────────────────────────────────────────────
+        function addMessage(role, content) {
+            const emptyState = document.getElementById('emptyState');
+            if (emptyState) emptyState.remove();
+
+            const box = document.getElementById('chatBox');
+            const msg = document.createElement('div');
+            msg.className = `msg ${role}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'msg-avatar';
+            avatar.textContent = role === 'user' ? '👤' : '🤖';
+
+            const body = document.createElement('div');
+            body.className = 'msg-body';
+            body.innerHTML = renderMarkdown(content);
+
+            msg.appendChild(avatar);
+            msg.appendChild(body);
+            box.appendChild(msg);
+            box.scrollTop = box.scrollHeight;
+
+            return body;
+        }
+
+        function addTypingIndicator() {
+            const emptyState = document.getElementById('emptyState');
+            if (emptyState) emptyState.remove();
+
+            const box = document.getElementById('chatBox');
+            const msg = document.createElement('div');
+            msg.className = 'msg ai';
+            msg.id = 'typingMsg';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'msg-avatar';
+            avatar.textContent = '🤖';
+
+            const body = document.createElement('div');
+            body.className = 'msg-body';
+            body.innerHTML = '<div class="typing-indicator"><span></span><span></span><span></span></div>';
+
+            msg.appendChild(avatar);
+            msg.appendChild(body);
+            box.appendChild(msg);
+            box.scrollTop = box.scrollHeight;
+
+            return body;
+        }
+
+        function renderMarkdown(text) {
+            // Basic markdown rendering
+            let html = text
+                // Bold
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                // Italic
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                // Inline code
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                // Headers
+                .replace(/^### (.*$)/gm, '<strong style="font-size:14px;">$1</strong>')
+                .replace(/^## (.*$)/gm, '<strong style="font-size:15px;">$1</strong>')
+                .replace(/^# (.*$)/gm, '<strong style="font-size:16px;">$1</strong>')
+                // Unordered lists
+                .replace(/^[-•] (.*$)/gm, '<li>$1</li>')
+                // Ordered lists
+                .replace(/^\d+\. (.*$)/gm, '<li>$1</li>')
+                // Line breaks → paragraphs
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+
+            // Wrap in paragraph
+            html = '<p>' + html + '</p>';
+            // Clean up empty paragraphs
+            html = html.replace(/<p><\/p>/g, '');
+            // Wrap consecutive list items
+            html = html.replace(/(<li>.*?<\/li>(\s*<br>)*)+/g, (match) => {
+                return '<ul>' + match.replace(/<br>/g, '') + '</ul>';
+            });
+
+            return html;
+        }
+
+        async function sendMessage() {
+            if (isStreaming) return;
+
+            const input = document.getElementById('userInput');
+            const question = input.value.trim();
+            if (!question) return;
+
+            const excelPath = document.getElementById('excelSelect').value;
+            if (!excelPath) {
+                addMessage('ai', '⚠️ Lütfen önce Phase 2 Excel dosyasını seçin.');
+                return;
+            }
+
+            // Add user message
+            addMessage('user', question);
+            input.value = '';
+            autoResize(input);
+
+            // Disable send
+            isStreaming = true;
+            document.getElementById('sendBtn').disabled = true;
+
+            // Add typing indicator
+            const body = addTypingIndicator();
+
+            try {
+                const sheetName = document.getElementById('sheetSelect').value;
+                const skuOverride = document.getElementById('skuSelect').value;
+
+                const res = await fetch('/api/ai/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        excel_path: excelPath,
+                        question: question,
+                        sku: skuOverride || '',
+                        sheet_name: sheetName || '',
+                        session_id: sessionId,
+                    })
+                });
+
+                // Remove typing indicator
+                const typingMsg = document.getElementById('typingMsg');
+                if (typingMsg) typingMsg.remove();
+
+                // Create AI message
+                const aiBody = addMessage('ai', '');
+                let fullResponse = '';
+
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value, { stream: true });
+                    const lines = chunk.split('\n');
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            const data = line.slice(6);
+                            if (data === '[DONE]') continue;
+                            fullResponse += data;
+                            aiBody.innerHTML = renderMarkdown(fullResponse);
+                            document.getElementById('chatBox').scrollTop =
+                                document.getElementById('chatBox').scrollHeight;
+                        }
+                    }
+                }
+
+                // Final render
+                if (fullResponse) {
+                    aiBody.innerHTML = renderMarkdown(fullResponse);
+                }
+
+            } catch (e) {
+                const typingMsg = document.getElementById('typingMsg');
+                if (typingMsg) typingMsg.remove();
+                addMessage('ai', '❌ Bağlantı hatası: ' + e.message);
+            } finally {
+                isStreaming = false;
+                document.getElementById('sendBtn').disabled = false;
+            }
+        }
+
+        function askPreset(question) {
+            const skuSelect = document.getElementById('skuSelect');
+            const sku = skuSelect.value;
+            const input = document.getElementById('userInput');
+
+            if (!sku) {
+                input.value = question;
+                input.focus();
+                return;
+            }
+
+            input.value = question;
+            sendMessage();
+        }
+
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+        }
+    </script>
+
+</body>
+
+</html>

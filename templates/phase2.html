@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PFA Phase 2 — Price Forecast Analytics</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 72px 16px 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 6px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .optional {
+            color: var(--sub);
+            font-size: 11px;
+            text-transform: none;
+            letter-spacing: 0;
+            margin-left: 4px;
+            font-weight: 400;
+        }
+
+        select.dropdown {
+            width: 100%;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--fg);
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        select.dropdown:focus {
+            border-color: var(--accent);
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        /* SAD Section */
+        .sad-section {
+            margin-top: 8px;
+        }
+
+        .sad-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .sad-cell {
+            text-align: center;
+        }
+
+        .sad-cell label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--sub);
+            margin-bottom: 3px;
+        }
+
+        .sad-cell input {
+            width: 100%;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 7px 4px;
+            font-size: 12px;
+            color: var(--fg);
+            text-align: center;
+            font-family: 'Inter', monospace;
+            outline: none;
+            box-sizing: border-box;
+        }
+
+        .sad-cell input:focus {
+            border-color: var(--accent);
+        }
+
+        .sad-cell input:read-only {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .sad-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+
+        .sad-actions button {
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--bg2);
+            color: var(--fg);
+        }
+
+        .sad-actions button.primary {
+            background: #1C3A5E;
+            border-color: #2A5080;
+            color: #A8D4FF;
+        }
+
+        .sad-msg {
+            font-size: 12px;
+            margin-top: 8px;
+            min-height: 18px;
+        }
+
+        .add-year-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .add-year-row input {
+            width: 80px;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 13px;
+            color: var(--fg);
+            text-align: center;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+        }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema degistir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+    <a href="/" class="back-link">← Home</a>
+
+    <div class="header">
+        <h1>Phase 2</h1>
+        <p>Actual · Forecast · Error — Monthly Price Analysis</p>
+    </div>
+
+    <div class="card">
+
+        <!-- Description -->
+        <div style="background:rgba(5,150,105,.08); border:1px solid rgba(5,150,105,.25); border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:12.5px; line-height:1.7; color:var(--text-dim);">
+            <div style="font-weight:700; color:var(--text); margin-bottom:6px; font-size:13px;">📖 What This Phase Does</div>
+            Compares monthly <strong>actual prices</strong> (from ZCOSS sheets) against <strong>forecasts</strong>
+            (Actual ± SAD% ± project savings). Reports the <strong>Error</strong> (deviation) for each SKU
+            component across 12 months with a 4-Case reconciliation system.
+            <div style="margin-top:8px; font-size:11.5px; color:var(--sub);">
+                <strong>Required:</strong> ZCOSS Excel · ZCOSS Sheet (month) · MDR Excel · SAD Year · Output Folder<br>
+                <strong>Optional:</strong> Phase 2 File (for comparison with previous run)
+            </div>
+        </div>
+
+        <!-- Base Dir ayarı (gizli) -->
+        <details style="margin-bottom:10px;">
+            <summary style="font-size:11px; color:var(--sub); cursor:pointer;">⚙ Klasör ayarları</summary>
+            <div style="display:flex; gap:8px; align-items:center; margin-top:8px; padding:10px 14px; background:var(--bg2); border:1px solid var(--border); border-radius:10px;">
+                <input type="text" id="baseDirInput" placeholder="base_dir yolu..."
+                    style="flex:1; padding:6px 10px; border-radius:7px; font-size:12px;
+                           background:var(--bg); border:1px solid var(--border);
+                           color:var(--fg); font-family:inherit; outline:none; min-width:0;" />
+                <button onclick="browseDir()"
+                    style="padding:6px 12px; border-radius:7px; font-size:11px; font-weight:700;
+                           background:#059669; border:none; color:#fff; cursor:pointer; font-family:inherit;">Gözat</button>
+                <button onclick="saveBaseDir()"
+                    style="padding:6px 12px; border-radius:7px; font-size:11px; font-weight:700;
+                           background:#2563EB; border:none; color:#fff; cursor:pointer; font-family:inherit;">Kaydet</button>
+            </div>
+        </details>
+        <div id="baseDirStatus" style="font-size:11px; margin-bottom:10px; min-height:1px;"></div>
+
+        <!-- ZCOSS File -->
+        <div class="field">
+            <label>📁 ZCOSS File</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <select class="dropdown" id="zcossSelect" onchange="onZcossChange()" style="flex:1;">
+                    <option value="">— Yükleniyor... —</option>
+                </select>
+                <button onclick="browseFile('zcossSelect')"
+                    style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄
+                    Seç</button>
+            </div>
+        </div>
+
+        <!-- ZCOSS Sheet -->
+        <div class="field">
+            <label>📄 ZCOSS Sheet (Ay Seçimi)</label>
+            <select class="dropdown" id="sheetSelect">
+                <option value="">— Önce ZCOSS dosyası seçin —</option>
+            </select>
+        </div>
+
+        <!-- MDR + Phase2 -->
+        <div class="two-col">
+            <div class="field">
+                <label>📁 MDR File</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <select class="dropdown" id="mdrSelect" style="flex:1;">
+                        <option value="">— Yükleniyor... —</option>
+                    </select>
+                    <button onclick="browseFile('mdrSelect')"
+                        style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄
+                        Seç</button>
+                </div>
+            </div>
+            <div class="field">
+                <label>📊 Phase2 File <span class="optional">(opsiyonel — karşılaştırma için)</span></label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <select class="dropdown" id="phase2Select" style="flex:1;">
+                        <option value="">— Boş (İlk Çalıştırma) —</option>
+                    </select>
+                    <button onclick="browseFile('phase2Select')"
+                        style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄 Seç</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Output Folder -->
+        <div class="field">
+            <label>📂 Output Folder</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <div class="input-wrap" style="flex:1;">
+                    <input type="text" id="outputPath" value="" placeholder="Otomatik (dosya seçince dolar)" />
+                </div>
+                <button onclick="pickOutputFolder()"
+                    style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📂 Seç</button>
+            </div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- SAD Yönetimi -->
+        <div class="sad-section">
+            <div class="log-header" style="margin-bottom:10px;">
+                <div class="log-dot" style="background:#4A90D9;animation:none;"></div>
+                SAD Yönetimi — Satınalma Azalış Düşüşü
+            </div>
+
+            <div class="two-col">
+                <div class="field">
+                    <label>📅 SAD Yılı</label>
+                    <select class="dropdown" id="sadYearSelect" onchange="onSadYearChange()">
+                        <option value="">— Yükleniyor... —</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>➕ Yeni Yıl Ekle</label>
+                    <div class="add-year-row">
+                        <input type="number" id="newYearInput" placeholder="2027" min="2020" max="2040" />
+                        <button class="primary" onclick="addNewSadYear()"
+                            style="padding:8px 14px;border-radius:8px;font-size:12px;cursor:pointer;background:#1C3A5E;border:1px solid #2A5080;color:#A8D4FF;font-family:'Inter',sans-serif;">+
+                            Ekle</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SAD Grid (12 months) -->
+            <div class="sad-grid" id="sadGrid">
+            </div>
+
+            <div class="sad-actions" id="sadActions" style="display:none;">
+                <button onclick="toggleSadEdit()">✏️ Düzenle</button>
+                <button class="primary" onclick="saveSad()" id="sadSaveBtn" style="display:none;">💾 Kaydet</button>
+            </div>
+            <div class="sad-msg" id="sadMsg"></div>
+        </div>
+
+        <hr class="divider" />
+
+        <!-- Log Mode -->
+        <div class="field" style="margin-bottom:12px;">
+            <label>📋 Log Modu</label>
+            <select class="dropdown" id="verboseSelect">
+                <option value="normal" selected>Normal — Sadece ana adımlar</option>
+                <option value="all">All — Tüm detaylar (her SKU, her proje)</option>
+                <option value="debug">Debug — Teşhis modu (eksik SC'ler, float hataları, yıl filtreleri)</option>
+            </select>
+        </div>
+
+        <button id="runBtn" onclick="runAnalysis()">▶ Run Phase 2</button>
+
+        <!-- Log -->
+        <div class="log-header">
+            <div class="log-dot" id="logDot"></div>
+            Log
+        </div>
+        <div id="logBox">Hazır. Dosyaları seçip <strong>Run Phase 2</strong>'ye basın.</div>
+
+        <!-- Case legend -->
+        <div class="legend">
+            <span>
+                <div class="dot" style="background:#FFB347"></div> Case 1 — Delay
+            </span>
+            <span>
+                <div class="dot" style="background:#FFFACD; border:1px solid #666"></div> Case 2 — Yeni Proje
+            </span>
+            <span>
+                <div class="dot" style="background:#FFCCCC"></div> Case 3 — Proje Silindi
+            </span>
+            <span>
+                <div class="dot" style="background:#D9E1F2"></div> Case 4 — Normal
+            </span>
+        </div>
+
+    </div>
+
+    <script>
+        const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const MONTH_LABELS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+        let sadData = {};      // {"2026": {"jan": 0.0, ...}}
+        let sadEditing = false;
+        let baseDir = '';
+
+        // ── Init ──────────────────────────────────────────────────────────
+        window.addEventListener('load', async () => {
+            await loadFiles();
+            await loadSadYears();
+        });
+
+        // ── Base Dir ──────────────────────────────────────────────────────
+        async function browseDir() {
+            const st = document.getElementById('baseDirStatus');
+            st.textContent = 'Opening folder picker...'; st.style.color = '#888';
+            try {
+                const res = await fetch('/api/browse_dir', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled) { st.textContent = ''; return; }
+                if (data.error) { st.textContent = 'ERROR: ' + data.error; st.style.color = '#EF5350'; return; }
+                document.getElementById('baseDirInput').value = data.path;
+                st.textContent = 'Saved -- please reload'; st.style.color = '#66BB6A';
+                setTimeout(() => location.reload(), 800);
+            } catch (e) { st.textContent = 'ERROR: ' + e; st.style.color = '#EF5350'; }
+        }
+
+        async function saveBaseDir() {
+            const path = document.getElementById('baseDirInput').value.trim();
+            const st = document.getElementById('baseDirStatus');
+            if (!path) { st.textContent = 'WARN: Path is empty'; st.style.color = '#FFA726'; return; }
+            try {
+                const res = await fetch('/api/base_dir', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path })
+                });
+                const data = await res.json();
+                if (data.error) { st.textContent = 'WARN: ' + data.error; st.style.color = '#FFA726'; }
+                else { st.textContent = 'Saved'; st.style.color = '#66BB6A'; setTimeout(() => location.reload(), 800); }
+            } catch (e) { st.textContent = 'ERROR: ' + e; st.style.color = '#EF5350'; }
+        }
+
+        async function browseFile(selectId) {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+
+                const sel = document.getElementById(selectId);
+                const fullPath = data.path;      // tam yol (OS'ten)
+                const fname = data.filename;      // sadece dosya adı (görsel)
+
+                // Tam yolu value olarak ekle, dosya adını label olarak göster
+                const opt = document.createElement('option');
+                opt.value = fullPath;
+                opt.textContent = '[+] ' + fname;
+                sel.appendChild(opt);
+                sel.value = fullPath;
+
+                // ZCOSS ise sheet'leri yükle (tam path ile)
+                if (selectId === 'zcossSelect') onZcossChange();
+                // Phase2 ise karşılaştırma sheet'lerini yükle
+                if (selectId === 'phase2Select') onPhase2FileChange();
+
+                // output path de güncelle
+                if (data.base_dir) {
+                    document.getElementById('outputPath').value = data.base_dir;
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function onPhase2FileChange() {
+            const path = document.getElementById('phase2Select').value;
+            const wrap = document.getElementById('existingSheetWrap');
+            const sel = document.getElementById('existingSheetSelect');
+            if (!path) {
+                wrap.style.display = 'none';
+                sel.innerHTML = '<option value="">— Sheet seçin —</option>';
+                return;
+            }
+            try {
+                const res = await fetch('/api/phase2/existing_sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path })
+                });
+                const data = await res.json();
+                const sheets = data.sheets || [];
+                sel.innerHTML = '';
+                sheets.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s; opt.textContent = s;
+                    sel.appendChild(opt);
+                });
+                if (sheets.length > 0) {
+                    sel.value = sheets[sheets.length - 1]; // Son sheet seçili
+                    wrap.style.display = 'flex';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function pickOutputFolder() {
+            try {
+                const res = await fetch('/api/browse_dir', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+                document.getElementById('outputPath').value = data.path;
+            } catch (e) { console.error(e); }
+        }
+
+        // ── Files ─────────────────────────────────────────────────────────
+        async function loadFiles() {
+            try {
+                const res = await fetch('/api/files');
+                const data = await res.json();
+                baseDir = data.base_dir || '';
+                const files = data.files || [];
+
+                // Base dir input güncelle
+                document.getElementById('baseDirInput').value = baseDir;
+
+                // Output folder default = base_dir
+                if (baseDir) {
+                    document.getElementById('outputPath').value = baseDir;
+                    document.getElementById('outputPath').placeholder = baseDir;
+                }
+
+                populateSelect('zcossSelect', files, '— ZCOSS dosyası seçin —');
+                populateSelect('mdrSelect', files, '— MDR dosyası seçin —');
+
+                // Phase2 dropdown: "Boş" + dosya listesi
+                const p2 = document.getElementById('phase2Select');
+                p2.innerHTML = '<option value="">— Boş (İlk Çalıştırma) —</option>';
+                files.forEach(f => {
+                    const opt = document.createElement('option');
+                    opt.value = f; opt.textContent = f;
+                    p2.appendChild(opt);
+                });
+
+                if (data.error) {
+                    appendLog('WARN: ' + data.error, 'warn');
+                }
+            } catch (e) {
+                appendLog('ERROR: Failed to load file list: ' + e, 'error');
+            }
+        }
+
+        function populateSelect(id, items, placeholder) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = `<option value="">${placeholder}</option>`;
+            items.forEach(f => {
+                const opt = document.createElement('option');
+                opt.value = f; opt.textContent = f;
+                sel.appendChild(opt);
+            });
+        }
+
+        // ── ZCOSS → Sheets ────────────────────────────────────────────────
+        async function onZcossChange() {
+            const filename = document.getElementById('zcossSelect').value;
+            const sheetSel = document.getElementById('sheetSelect');
+            sheetSel.innerHTML = '<option value="">— Yükleniyor... —</option>';
+
+            if (!filename) {
+                sheetSel.innerHTML = '<option value="">— Önce ZCOSS dosyası seçin —</option>';
+                return;
+            }
+            try {
+                const res = await fetch('/api/phase2/sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    sheetSel.innerHTML = `<option value="">ERROR: ${data.error}</option>`;
+                    return;
+                }
+                populateSelect('sheetSelect', data.sheets || [], '— Sheet seçin —');
+            } catch (e) {
+                sheetSel.innerHTML = `<option value="">ERROR: ${e}</option>`;
+            }
+        }
+
+        // ── SAD ───────────────────────────────────────────────────────────
+        async function loadSadYears() {
+            try {
+                const res = await fetch('/api/phase2/sad_years');
+                const data = await res.json();
+                sadData = data.values || {};
+                const years = data.years || [];
+
+                const sel = document.getElementById('sadYearSelect');
+                sel.innerHTML = '<option value="">— SAD yılı seçin —</option>';
+                years.forEach(y => {
+                    const opt = document.createElement('option');
+                    opt.value = y; opt.textContent = y;
+                    sel.appendChild(opt);
+                });
+                // İlk yılı otomatik seç
+                if (years.length > 0) {
+                    sel.value = years[years.length - 1];
+                    onSadYearChange();
+                }
+            } catch (e) {
+                appendLog('ERROR: Failed to load SAD data: ' + e, 'error');
+            }
+        }
+
+        function onSadYearChange() {
+            const yr = document.getElementById('sadYearSelect').value;
+            const grid = document.getElementById('sadGrid');
+            const actions = document.getElementById('sadActions');
+
+            if (!yr || !sadData[yr]) {
+                grid.innerHTML = '';
+                actions.style.display = 'none';
+                return;
+            }
+
+            const vals = sadData[yr];
+            grid.innerHTML = '';
+            MONTHS.forEach((m, i) => {
+                const div = document.createElement('div');
+                div.className = 'sad-cell';
+                div.innerHTML = `
+                    <label>${MONTH_LABELS[i]}</label>
+                    <input type="text" id="sad_${m}" value="${vals[m] || 0}" readonly />
+                `;
+                grid.appendChild(div);
+            });
+            actions.style.display = 'flex';
+            document.getElementById('sadSaveBtn').style.display = 'none';
+            sadEditing = false;
+        }
+
+        function toggleSadEdit() {
+            sadEditing = !sadEditing;
+            MONTHS.forEach(m => {
+                const inp = document.getElementById('sad_' + m);
+                if (inp) inp.readOnly = !sadEditing;
+            });
+            document.getElementById('sadSaveBtn').style.display = sadEditing ? 'inline-block' : 'none';
+        }
+
+        async function saveSad() {
+            const yr = document.getElementById('sadYearSelect').value;
+            if (!yr) return;
+            const values = {};
+            MONTHS.forEach(m => {
+                const inp = document.getElementById('sad_' + m);
+                values[m] = inp ? parseFloat(inp.value) || 0 : 0;
+            });
+            const msgEl = document.getElementById('sadMsg');
+            msgEl.textContent = 'Kaydediliyor...';
+            msgEl.style.color = '#888';
+            try {
+                const res = await fetch('/api/phase2/sad', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ year: yr, values })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    msgEl.textContent = 'ERROR: ' + data.error;
+                    msgEl.style.color = '#EF5350';
+                } else {
+                    msgEl.textContent = 'OK: ' + data.message;
+                    msgEl.style.color = '#66BB6A';
+                    sadData[yr] = values;
+                    toggleSadEdit(); // readonly'ye geri dön
+                }
+            } catch (e) {
+                msgEl.textContent = 'ERROR: ' + e;
+                msgEl.style.color = '#EF5350';
+            }
+        }
+
+        async function addNewSadYear() {
+            const yr = document.getElementById('newYearInput').value.trim();
+            if (!yr || isNaN(yr)) {
+                document.getElementById('sadMsg').textContent = 'WARN: Enter a valid year.';
+                document.getElementById('sadMsg').style.color = '#FFA726';
+                return;
+            }
+            const values = {};
+            MONTHS.forEach(m => values[m] = 0.0);
+            const msgEl = document.getElementById('sadMsg');
+            msgEl.textContent = 'Ekleniyor...';
+            msgEl.style.color = '#888';
+            try {
+                const res = await fetch('/api/phase2/sad', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ year: yr, values })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    msgEl.textContent = 'ERROR: ' + data.error;
+                    msgEl.style.color = '#EF5350';
+                } else {
+                    msgEl.textContent = 'OK: ' + data.message;
+                    msgEl.style.color = '#66BB6A';
+                    sadData[yr] = values;
+                    await loadSadYears();
+                    document.getElementById('sadYearSelect').value = yr;
+                    onSadYearChange();
+                    // Düzenleme moduna geç
+                    toggleSadEdit();
+                }
+            } catch (e) {
+                msgEl.textContent = 'ERROR: ' + e;
+                msgEl.style.color = '#EF5350';
+            }
+        }
+
+        // ── Log ───────────────────────────────────────────────────────────
+        function appendLog(msg, cls = '') {
+            const box = document.getElementById('logBox');
+            const line = document.createElement('div');
+            if (cls) line.className = cls;
+            line.textContent = msg;
+            box.appendChild(line);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // ── Run ───────────────────────────────────────────────────────────
+        async function runAnalysis() {
+            const zcoss = document.getElementById('zcossSelect').value;
+            const sheet = document.getElementById('sheetSelect').value;
+            const mdr = document.getElementById('mdrSelect').value;
+            const phase2 = document.getElementById('phase2Select').value;
+            const output = document.getElementById('outputPath').value.trim();
+            const sad_year = document.getElementById('sadYearSelect').value;
+            const verbose = document.getElementById('verboseSelect').value;
+
+            if (!zcoss || !sheet || !mdr || !output) {
+                appendLog('WARN: ZCOSS, Sheet, MDR and Output Folder are required.', 'warn');
+                return;
+            }
+            if (!sad_year) {
+                appendLog('WARN: SAD year not selected.', 'warn');
+                return;
+            }
+
+            const btn = document.getElementById('runBtn');
+            btn.disabled = true;
+            btn.textContent = 'Running...';
+            document.getElementById('logBox').innerHTML = '';
+            const dot = document.getElementById('logDot');
+            dot.className = 'log-dot active';
+
+            let sessionId;
+            try {
+                const res = await fetch('/run2', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zcoss, mdr, phase2, output, sheet, sad_year, verbose })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    appendLog('ERROR: ' + (data.error || 'Unknown error'), 'error');
+                    dot.className = 'log-dot error';
+                    btn.disabled = false; btn.textContent = '▶  Run Phase 2'; return;
+                }
+                sessionId = data.session_id;
+            } catch (e) {
+                appendLog('ERROR: Connection failed: ' + e, 'error');
+                dot.className = 'log-dot error';
+                btn.disabled = false; btn.textContent = '▶  Run Phase 2'; return;
+            }
+
+            const evtSource = new EventSource(`/logs/${sessionId}`);
+            evtSource.onmessage = (e) => {
+                if (e.data === '[DONE]') {
+                    evtSource.close();
+                    btn.disabled = false; btn.textContent = '▶  Run Phase 2';
+                    dot.className = 'log-dot'; return;
+                }
+                const cls = e.data.startsWith('ERROR') ? 'error' :
+                    e.data.startsWith('DONE') ? 'success' : '';
+                appendLog(e.data, cls);
+            };
+            evtSource.onerror = () => {
+                evtSource.close();
+                btn.disabled = false; btn.textContent = '▶  Run Phase 2';
+                dot.className = 'log-dot error';
+            };
+        }
+    </script>
+
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+</body>
+
+</html>

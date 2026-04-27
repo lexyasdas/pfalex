@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PFA Phase 1 — Price Forecast Analytics</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 72px 16px 40px;
+        }
+
+        .header {
+            width: 100%;
+            max-width: 700px;
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: -.4px;
+        }
+
+        .header p {
+            font-size: 13px;
+            color: var(--sub);
+            margin-top: 6px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 700px;
+        }
+
+        select.dropdown {
+            width: 100%;
+            background: var(--bg2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: var(--fg);
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+        }
+
+        select.dropdown:focus {
+            border-color: var(--accent);
+        }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema degistir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+    <a href="/" class="back-link">← Home</a>
+
+    <div class="header">
+        <h1>Price Forecast Analytics</h1>
+        <p>PFA Phase 1 — SKU Pivot Report</p>
+    </div>
+
+    <div class="card">
+
+        <!-- Description -->
+        <div style="background:rgba(37,99,235,.08); border:1px solid rgba(37,99,235,.25); border-radius:12px; padding:16px 20px; margin-bottom:20px; font-size:12.5px; line-height:1.7; color:var(--text-dim);">
+            <div style="font-weight:700; color:var(--text); margin-bottom:6px; font-size:13px;">📖 What This Phase Does</div>
+            Merges <strong>ZCOSS</strong> and <strong>MDR</strong> Excel files to generate a yearly SKU pivot report.
+            Maps StockCode → SKU from ZCOSS, aggregates monthly Saving Amounts from MDR,
+            and outputs a multi-year grouped pivot table as <code>.xlsx</code>.
+            <div style="margin-top:8px; font-size:11.5px; color:var(--sub);">
+                <strong>Required:</strong> ZCOSS Excel · MDR Excel · Output Folder<br>
+                <strong>Optional:</strong> SKU Filter (to process specific SKUs only)
+            </div>
+        </div>
+
+        <!-- ZCOSS -->
+        <div class="field">
+            <label>📁 ZCOSS File (.xlsx)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <select class="dropdown" id="zcossSelect" onchange="onZcossChange()" style="flex:1;">
+                    <option value="">— Select ZCOSS file —</option>
+                </select>
+                <button onclick="browseFile('zcossSelect')"
+                    style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄 Browse</button>
+            </div>
+        </div>
+
+        <!-- ZCOSS Sheet -->
+        <div class="field">
+            <label>📄 ZCOSS Sheet</label>
+            <select class="dropdown" id="zcossSheetSelect">
+                <option value="">— Select ZCOSS file first —</option>
+            </select>
+        </div>
+
+        <!-- MDR -->
+        <div class="field">
+            <label>📁 MDR File (.xlsx)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <select class="dropdown" id="mdrSelect" style="flex:1;">
+                    <option value="">— Select MDR file —</option>
+                </select>
+                <button onclick="browseFile('mdrSelect')"
+                    style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📄 Browse</button>
+            </div>
+        </div>
+
+        <!-- Output Folder -->
+        <div class="field">
+            <label>📂 Output Folder</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <div class="input-wrap" style="flex:1;">
+                    <input type="text" id="outputPath" value="" placeholder="Same as base_dir (automatic)" />
+                </div>
+                <button onclick="pickOutputFolder()"
+                    style="padding:7px 12px; border-radius:8px; font-size:11px; font-weight:700; background:#374151; border:1px solid var(--border); color:var(--fg); cursor:pointer; font-family:inherit; white-space:nowrap;">📂 Browse</button>
+            </div>
+        </div>
+
+        <!-- SKU Filtresi (opsiyonel) -->
+        <div class="field">
+            <label>SKU Filter <span class="optional">(optional — leave empty to process all)</span></label>
+            <textarea id="skuFilter" rows="4"
+                placeholder="One SKU per line:&#10;7600012345&#10;7600067890&#10;&#10;Or comma-separated: 7600012345, 7600067890"
+                style="width:100%; background:var(--surface); border:1px solid var(--border);
+                       border-radius:10px; padding:11px 15px; font-size:13px;
+                       font-family:'Inter',sans-serif; color:var(--text); outline:none;
+                       resize:vertical; line-height:1.6; box-sizing:border-box;"
+                onfocus="this.style.borderColor='var(--blue)'; this.style.boxShadow='0 0 0 3px var(--blue-glow)'"
+                onblur="this.style.borderColor='var(--border)'; this.style.boxShadow='none'"></textarea>
+        </div>
+
+        <hr class="divider" />
+
+        <button id="runBtn" onclick="runAnalysis()">&#9654;&ensp;Run Analysis</button>
+
+        <!-- Log -->
+        <div class="log-header">
+            <div class="log-dot" id="logDot"></div>
+            Log
+        </div>
+        <div id="logBox">Ready. Select files and press <strong>Run Analysis</strong>.</div>
+
+        <!-- Result table -->
+        <div id="tableSection" style="display:none; margin-top:28px;">
+            <div class="log-header" style="margin-top:0;">
+                <div class="log-dot" style="background:var(--success);"></div>
+                Result Table — <span id="tableTitle" style="margin-left:4px; color:var(--text-dim);"></span>
+            </div>
+            <div style="overflow-x:auto; border-radius:10px; border:1px solid var(--border);">
+                <table id="resultTable" style="
+                    width:100%; border-collapse:collapse;
+                    font-size:12px; font-family:'JetBrains Mono','Courier New',monospace;">
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ── Init: dosya listesini yükle ──────────────────────────────────
+        window.addEventListener('load', async () => {
+            try {
+                const res = await fetch('/api/files');
+                const data = await res.json();
+                const files = data.files || [];
+                const baseDir = data.base_dir || '';
+
+                populateSelect('zcossSelect', files, '— Select ZCOSS file —');
+                populateSelect('mdrSelect', files, '— Select MDR file —');
+
+                if (baseDir && !document.getElementById('outputPath').value) {
+                    document.getElementById('outputPath').value = baseDir;
+                }
+                if (data.error) {
+                    appendLog('WARN: ' + data.error, 'warn');
+                }
+            } catch (e) {
+                appendLog('ERROR: Failed to load file list: ' + e, 'error');
+            }
+        });
+
+        function populateSelect(id, items, placeholder) {
+            const sel = document.getElementById(id);
+            sel.innerHTML = `<option value="">${placeholder}</option>`;
+            items.forEach(f => {
+                const opt = document.createElement('option');
+                opt.value = f; opt.textContent = f;
+                sel.appendChild(opt);
+            });
+        }
+
+        async function browseFile(selectId) {
+            try {
+                const res = await fetch('/api/browse_file', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+
+                const sel = document.getElementById(selectId);
+                const fullPath = data.path;
+                const fname = data.filename;
+
+                const opt = document.createElement('option');
+                opt.value = fullPath;
+                opt.textContent = '[+] ' + fname;
+                sel.appendChild(opt);
+                sel.value = fullPath;
+
+                if (data.base_dir && !document.getElementById('outputPath').value) {
+                    document.getElementById('outputPath').value = data.base_dir;
+                }
+
+                // If ZCOSS was browsed, load sheets
+                if (selectId === 'zcossSelect') onZcossChange();
+            } catch (e) { console.error(e); }
+        }
+
+        // ── ZCOSS → Sheets ───────────────────────────────────────────
+        async function onZcossChange() {
+            const filename = document.getElementById('zcossSelect').value;
+            const sheetSel = document.getElementById('zcossSheetSelect');
+            sheetSel.innerHTML = '<option value="">— Loading sheets... —</option>';
+
+            if (!filename) {
+                sheetSel.innerHTML = '<option value="">— Select ZCOSS file first —</option>';
+                return;
+            }
+            try {
+                const res = await fetch('/api/phase2/sheets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ filename })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    sheetSel.innerHTML = `<option value="">ERROR: ${data.error}</option>`;
+                    return;
+                }
+                const sheets = data.sheets || [];
+                sheetSel.innerHTML = '';
+                sheets.forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = s; opt.textContent = s;
+                    sheetSel.appendChild(opt);
+                });
+            } catch (e) {
+                sheetSel.innerHTML = `<option value="">ERROR: ${e}</option>`;
+            }
+        }
+
+        async function pickOutputFolder() {
+            try {
+                const res = await fetch('/api/browse_dir', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({})
+                });
+                const data = await res.json();
+                if (data.cancelled || data.error) return;
+                document.getElementById('outputPath').value = data.path;
+            } catch (e) { console.error(e); }
+        }
+
+        function appendLog(msg, cls = '') {
+            const box = document.getElementById('logBox');
+            const line = document.createElement('div');
+            if (cls) line.className = cls;
+            line.textContent = msg;
+            box.appendChild(line);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        async function runAnalysis() {
+            const zcoss = document.getElementById('zcossSelect').value;
+            const zcoss_sheet = document.getElementById('zcossSheetSelect').value;
+            const mdr = document.getElementById('mdrSelect').value;
+            const output = document.getElementById('outputPath').value.trim();
+            const sku_filter = document.getElementById('skuFilter').value.trim();
+
+            if (!zcoss || !mdr || !output) {
+                appendLog('Please fill in all required fields.', 'warn');
+                return;
+            }
+            if (!zcoss_sheet) {
+                appendLog('Please select a ZCOSS sheet.', 'warn');
+                return;
+            }
+
+            const btn = document.getElementById('runBtn');
+            btn.disabled = true;
+            btn.textContent = 'Running...';
+            document.getElementById('logBox').innerHTML = '';
+
+            const dot = document.getElementById('logDot');
+            dot.className = 'log-dot active';
+
+            let sessionId;
+            try {
+                const res = await fetch('/run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zcoss, zcoss_sheet, mdr, output, sku_filter })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    appendLog('Error: ' + (data.error || 'Unknown error'), 'error');
+                    dot.className = 'log-dot error';
+                    btn.disabled = false; btn.textContent = '▶  Run Analysis';
+                    return;
+                }
+                sessionId = data.session_id;
+            } catch (e) {
+                appendLog('Connection failed: ' + e, 'error');
+                dot.className = 'log-dot error';
+                btn.disabled = false; btn.textContent = '▶  Run Analysis';
+                return;
+            }
+
+            const evtSource = new EventSource(`/logs/${sessionId}`);
+            evtSource.onmessage = (e) => {
+                if (e.data === '[DONE]') {
+                    evtSource.close();
+                    btn.disabled = false; btn.textContent = '▶  Run Analysis';
+                    dot.className = 'log-dot';
+                    return;
+                }
+                if (e.data.startsWith('[TABLE]')) {
+                    try { renderTable(JSON.parse(e.data.slice(7))); } catch (_) { }
+                    return;
+                }
+                const isErr = e.data.includes('Hata') || e.data.startsWith('ERROR');
+                const isOk = e.data.includes('Kaydedildi') || e.data.startsWith('OK');
+                appendLog(e.data, isErr ? 'error' : isOk ? 'success' : '');
+            };
+            evtSource.onerror = () => {
+                evtSource.close();
+                btn.disabled = false; btn.textContent = '▶  Run Analysis';
+                dot.className = 'log-dot error';
+            };
+        }
+
+        // ── Tablo render ──────────────────────────────────────────
+        function renderTable(data) {
+            const section = document.getElementById('tableSection');
+            const tbl = document.getElementById('resultTable');
+            document.getElementById('tableTitle').textContent = 'SKU: ' + data.sku;
+            tbl.innerHTML = '';
+
+            const cellStyle = `style="padding:7px 12px; border:1px solid var(--border); text-align:right; white-space:nowrap;"`;
+            const hdrStyle = `style="padding:7px 12px; border:1px solid var(--border); background:var(--surface); color:var(--sub); font-weight:700; text-transform:uppercase; letter-spacing:.5px; white-space:nowrap; text-align:left;"`;
+            const numFmt = v => Math.abs(v) < 0.001 ? '-' : v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+            data.years.forEach(year => {
+                const months = data.year_months[String(year)];
+
+                const yearRow = tbl.insertRow();
+                yearRow.innerHTML = `<td colspan="${3 + months.length + 1}"
+                    style="padding:8px 12px; background:var(--blue); color:#fff;
+                           font-weight:700; font-size:13px; letter-spacing:.3px;">
+                    ${year}
+                </td>`;
+
+                const hdrRow = tbl.insertRow();
+                ['StockCode', 'ProjectID', 'Açıklama', ...months, 'Toplam'].forEach((h, i) => {
+                    const th = document.createElement('th');
+                    th.innerHTML = h;
+                    th.setAttribute('style', hdrStyle.slice(7, -1) + (i >= 3 ? '; text-align:right;' : ''));
+                    hdrRow.appendChild(th);
+                });
+
+                const yRows = data.rows.filter(r => r.year === year);
+                const groups = {};
+                yRows.forEach(r => {
+                    const k = r.sc + '|' + r.pid;
+                    if (!groups[k]) groups[k] = { sc: r.sc, pid: r.pid, pdesc: r.pdesc, months: {} };
+                    groups[k].months[r.month] = (groups[k].months[r.month] || 0) + r.amount;
+                });
+
+                let colTotals = {};
+                Object.values(groups).forEach(g => {
+                    const row = tbl.insertRow();
+                    let rowTotal = 0;
+                    let cells = `<td ${cellStyle.slice(6, -1)} style="text-align:left; padding:7px 12px; border:1px solid var(--border);">${g.sc}</td>`;
+                    cells += `<td ${cellStyle.slice(6, -1)} style="text-align:left; padding:7px 12px; border:1px solid var(--border);">${g.pid}</td>`;
+                    cells += `<td ${cellStyle.slice(6, -1)} style="text-align:left; padding:7px 12px; border:1px solid var(--border); max-width:200px; overflow:hidden; text-overflow:ellipsis;" title="${g.pdesc}">${g.pdesc}</td>`;
+                    months.forEach(m => {
+                        const v = g.months[m] || 0;
+                        rowTotal += v;
+                        colTotals[m] = (colTotals[m] || 0) + v;
+                        cells += `<td ${cellStyle}>${numFmt(v)}</td>`;
+                    });
+                    cells += `<td ${cellStyle} style="font-weight:600; color:var(--blue);">${numFmt(rowTotal)}</td>`;
+                    row.innerHTML = cells;
+                });
+
+                const totRow = tbl.insertRow();
+                let grandTotal = 0;
+                let totCells = `<td colspan="3" style="padding:7px 12px; border:1px solid var(--border);
+                    background:var(--surface); font-weight:700; color:var(--text-dim);">TOPLAM</td>`;
+                months.forEach(m => {
+                    const v = colTotals[m] || 0;
+                    grandTotal += v;
+                    totCells += `<td ${cellStyle} style="font-weight:700; border:1px solid var(--border); padding:7px 12px; text-align:right; background:var(--surface);">${numFmt(v)}</td>`;
+                });
+                totCells += `<td ${cellStyle} style="font-weight:800; color:var(--blue); background:var(--surface); border:1px solid var(--border); padding:7px 12px; text-align:right;">${numFmt(grandTotal)}</td>`;
+                totRow.innerHTML = totCells;
+            });
+
+            section.style.display = 'block';
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+    </script>
+
+    <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+</body>
+
+</html>

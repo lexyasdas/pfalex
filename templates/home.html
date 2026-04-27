@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Price Forecast Analytics</title>
+    <link rel="stylesheet" href="/static/pfa.css" />
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 24px;
+        }
+
+        .page {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 68px;
+        }
+
+        .eyebrow {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--sub);
+            margin-bottom: 16px;
+        }
+
+        .header h1 {
+            font-size: 44px;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            line-height: 1.15;
+            background: linear-gradient(160deg, var(--text) 30%, var(--sub) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+
+        /* Cards grid */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        /* Phase card */
+        .phase-card {
+            position: relative;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 32px 28px 28px;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease;
+            overflow: hidden;
+        }
+
+        /* Top accent bar */
+        .phase-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--card-accent, var(--border));
+            opacity: .5;
+            transition: opacity .25s;
+        }
+
+        .phase-card:hover {
+            transform: translateY(-7px);
+            border-color: var(--border-h);
+            box-shadow: 0 20px 56px rgba(0, 0, 0, .55);
+        }
+
+        .phase-card:hover::before {
+            opacity: 1;
+        }
+
+        .phase-card.disabled {
+            cursor: default;
+            pointer-events: none;
+            opacity: .5;
+        }
+
+        /* Accent per phase */
+        .p1 {
+            --card-accent: linear-gradient(90deg, #2563EB, #60A5FA);
+        }
+
+        .p1h {
+            --card-accent: linear-gradient(90deg, #D97706, #FCD34D);
+        }
+
+
+        .p2 {
+            --card-accent: linear-gradient(90deg, #059669, #34D399);
+        }
+
+
+        .p3 {
+            --card-accent: linear-gradient(90deg, #7C3AED, #A78BFA);
+        }
+
+        .p4 {
+            --card-accent: linear-gradient(90deg, #DB2777, #F9A8D4);
+        }
+
+        /* Card section */
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .phase-num {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--sub);
+        }
+
+        .badge {
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .5px;
+        }
+
+        .badge-ready {
+            background: rgba(5, 150, 105, .12);
+            color: #34D399;
+            border: 1px solid rgba(5, 150, 105, .3);
+        }
+
+        .badge-soon {
+            background: rgba(124, 58, 237, .12);
+            color: #A78BFA;
+            border: 1px solid rgba(124, 58, 237, .3);
+        }
+
+        .card-title {
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -.4px;
+            margin-bottom: 8px;
+        }
+
+        .card-sub {
+            font-size: 12.5px;
+            color: var(--sub);
+            line-height: 1.6;
+            margin-bottom: 22px;
+        }
+
+        /* IO boxes */
+        .io-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .io-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 11px 13px;
+        }
+
+        .io-lbl {
+            font-size: 9px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--sub);
+            margin-bottom: 5px;
+        }
+
+        .io-val {
+            font-size: 11.5px;
+            color: var(--text-dim);
+            line-height: 1.55;
+        }
+
+        /* Divider inside card */
+        .card-hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 0 0 18px;
+        }
+
+        /* Feature list */
+        .features {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            margin-top: auto;
+        }
+
+        .feat {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            font-size: 12px;
+            color: var(--sub);
+            line-height: 1.5;
+        }
+
+        .feat-dot {
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            margin-top: 7px;
+            background: var(--card-accent-dot, var(--border-h));
+        }
+
+        .p1 .feat-dot {
+            background: #3B82F6;
+        }
+
+        .p1h .feat-dot {
+            background: #F59E0B;
+        }
+
+        .p2 .feat-dot {
+            background: #10B981;
+        }
+
+        .p3 .feat-dot {
+            background: #8B5CF6;
+        }
+
+        .p4 .feat-dot {
+            background: #EC4899;
+        }
+
+        /* Footer */
+        .site-footer {
+            text-align: center;
+            margin-top: 64px;
+            font-size: 12px;
+            color: #2A3550;
+            position: relative;
+            z-index: 1;
+        }
+    </style>
+    <script>
+        (function () {
+            var t = localStorage.getItem('pfa-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+</head>
+
+<body>
+
+    <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Tema değiştir">
+        <span class="t-icon" id="themeIcon">☀</span>
+        <span id="themeLabel">Gündüz</span>
+    </button>
+    <script>
+        function _applyTheme(t) {
+            document.documentElement.setAttribute('data-theme', t);
+            localStorage.setItem('pfa-theme', t);
+            var icon = document.getElementById('themeIcon');
+            var lbl = document.getElementById('themeLabel');
+            if (t === 'dark') { icon.textContent = '☀'; lbl.textContent = 'Gündüz'; }
+            else { icon.textContent = '🌙'; lbl.textContent = 'Gece'; }
+        }
+        function toggleTheme() {
+            var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+            _applyTheme(cur === 'dark' ? 'light' : 'dark');
+        }
+        window.addEventListener('DOMContentLoaded', function () {
+            _applyTheme(localStorage.getItem('pfa-theme') || 'dark');
+        });
+    </script>
+
+    <div class="page">
+
+        <div class="header">
+            <div class="eyebrow">Beko — Procurement Analytics</div>
+            <h1>Price Forecast<br>Analytics</h1>
+        </div>
+
+        <div class="cards">
+
+            <!-- Phase 1 -->
+            <a href="/phase1" class="phase-card p1">
+                <div class="card-top">
+                    <span class="phase-num">Phase 01</span>
+                    <span class="badge badge-ready">Ready</span>
+                </div>
+                <div class="card-title">SKU Pivot Report</div>
+                <div class="card-sub">Merges ZCOSS and MDR data to generate a yearly summary pivot report.</div>
+                <div class="io-row">
+                    <div class="io-box">
+                        <div class="io-lbl">Input</div>
+                        <div class="io-val">ZCOSS Excel<br>MDR Excel</div>
+                    </div>
+                    <div class="io-box">
+                        <div class="io-lbl">Output</div>
+                        <div class="io-val">Yearly<br>pivot xlsx</div>
+                    </div>
+                </div>
+                <hr class="card-hr" />
+                <div class="features">
+                    <div class="feat">
+                        <div class="feat-dot"></div>StockCode → SKU mapping (ZCOSS-based)
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Monthly Saving Amount aggregation from MDR
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Multi-year support, automatic column grouping
+                    </div>
+                </div>
+            </a>
+
+            <!-- Phase 1.5 -->
+            <a href="/phase1half" class="phase-card p1h">
+                <div class="card-top">
+                    <span class="phase-num">Phase 01.5</span>
+                    <span class="badge badge-ready">Ready</span>
+                </div>
+                <div class="card-title">SKU-Level Material Analysis</div>
+                <div class="card-sub">Uses Phase 1 output as a data source to perform detailed material and savings analysis at the SKU level.</div>
+                <div class="io-row">
+                    <div class="io-box">
+                        <div class="io-lbl">Input</div>
+                        <div class="io-val">Phase 1<br>Output Excel</div>
+                    </div>
+                    <div class="io-box">
+                        <div class="io-lbl">Output</div>
+                        <div class="io-val">SKU Detail<br>Report</div>
+                    </div>
+                </div>
+                <hr class="card-hr" />
+                <div class="features">
+                    <div class="feat">
+                        <div class="feat-dot"></div>SKU-level material grouping and summary
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Monthly savings distribution analysis
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Derived detail view from Phase 1 data
+                    </div>
+                </div>
+            </a>
+
+
+            <a href="/phase2" class="phase-card p2">
+                <div class="card-top">
+                    <span class="phase-num">Phase 02</span>
+                    <span class="badge badge-ready">Ready</span>
+                </div>
+                <div class="card-title">Actual · Forecast · Error</div>
+                <div class="card-sub">Compares monthly price actuals against forecasts; reports deviation and savings impact.</div>
+                <div class="io-row">
+                    <div class="io-box">
+                        <div class="io-lbl">Input</div>
+                        <div class="io-val">ZCOSS (24+ sheets)<br>MDR Excel</div>
+                    </div>
+                    <div class="io-box">
+                        <div class="io-lbl">Output</div>
+                        <div class="io-val">Monthly matrix<br>+ Case analysis</div>
+                    </div>
+                </div>
+                <hr class="card-hr" />
+                <div class="features">
+                    <div class="feat">
+                        <div class="feat-dot"></div>Price extraction from ZCOSS monthly sheets (Jan25–Dec27+)
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Forecast: SAD recursion + all active project savings
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>4 Cases: Delay · New · Deleted · Normal (color-coded)
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>SKU summary row · Year Management UI
+                    </div>
+                </div>
+            </a>
+
+            <!-- Phase 3 -->
+            <a href="/phase3" class="phase-card p3">
+                <div class="card-top">
+                    <span class="phase-num">Phase 03</span>
+                    <span class="badge badge-ready">Ready</span>
+                </div>
+                <div class="card-title">Month & Country Trend Analysis</div>
+                <div class="card-sub">Uses Excel data to investigate and visualize price trends by month and country.</div>
+                <div class="io-row">
+                    <div class="io-box">
+                        <div class="io-lbl">Input</div>
+                        <div class="io-val">Source<br>Excel</div>
+                    </div>
+                    <div class="io-box">
+                        <div class="io-lbl">Analysis</div>
+                        <div class="io-val">Month · Country<br>Trend</div>
+                    </div>
+                </div>
+                <hr class="card-hr" />
+                <div class="features">
+                    <div class="feat">
+                        <div class="feat-dot"></div>Monthly price trend visualization
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Country-level comparison
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Dynamic filtering & visualization
+                    </div>
+                </div>
+            </a>
+
+            <!-- AI Assistant -->
+            <a href="/ai" class="phase-card p4">
+                <div class="card-top">
+                    <span class="phase-num">AI Assistant</span>
+                    <span class="badge badge-ready">Ready</span>
+                </div>
+                <div class="card-title">SKU AI Commentary</div>
+                <div class="card-sub">Ask questions about any SKU using Phase 2 output data. Powered by local Ollama LLM — no data leaves your machine.</div>
+                <div class="io-row">
+                    <div class="io-box">
+                        <div class="io-lbl">Input</div>
+                        <div class="io-val">Phase 2<br>Output Excel</div>
+                    </div>
+                    <div class="io-box">
+                        <div class="io-lbl">Output</div>
+                        <div class="io-val">AI-powered<br>SKU Analysis</div>
+                    </div>
+                </div>
+                <hr class="card-hr" />
+                <div class="features">
+                    <div class="feat">
+                        <div class="feat-dot"></div>Natural language SKU analysis via local Ollama (llama3.1)
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Automatic SKU extraction from user questions
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>Streaming chat with preset analysis templates
+                    </div>
+                    <div class="feat">
+                        <div class="feat-dot"></div>100% offline — no data sent to cloud
+                    </div>
+                </div>
+            </a>
+
+
+        </div>
+
+
+        <div class="site-footer">created by Deniz G. Yıldırım</div>
+
+    </div>
+
+</body>
+
+</html>
